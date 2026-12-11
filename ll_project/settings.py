@@ -31,11 +31,19 @@ if not SECRET_KEY:
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').strip().lower() in {'true', '1', 'yes'}
 
 ALLOWED_HOSTS = [
+    "learning-log-python-crash-course.onrender.com",
+    ".onrender.com",
+    "localhost",
+    "127.0.0.1",
+] + [
     host.strip()
-    for host in os.environ.get(
-        'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]'
-    ).split(',')
+    for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
     if host.strip()
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    "https://learning-log-python-crash-course.onrender.com",
+    "https://*.onrender.com",
 ]
 
 # Application definition
@@ -171,3 +179,4 @@ if not DEBUG:
     SECURE_REFERRER_POLICY = 'same-origin'
     # Render / reverse-proxy TLS termination
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    
