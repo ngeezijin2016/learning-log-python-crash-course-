@@ -32,6 +32,10 @@ $env:DJANGO_SECRET_KEY = "test-only-secret-key"
 python manage.py test
 ```
 
+## QR Code to live site
+<img width="250" height="250" alt="image" src="https://github.com/user-attachments/assets/894855e0-4f0c-4307-997c-92adb60f8d8b" />
+
+
 ## Learn more
 
 https://sites.google.com/view/learning-log-launcher
