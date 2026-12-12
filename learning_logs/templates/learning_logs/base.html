@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -206,6 +207,12 @@
         <span id="theme-icon">🌙</span> <span id="theme-text">Dark Mode</span>
       </button>
     </div>
+    <button id="ai-chat" class="theme-toggle-btn ai-chat-btn" type="button"
+  style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;"
+  onclick="window.location.href='{% url 'learning_logs:ai_summary' %}'">
+  <img src="{% static 'images/ai-summarizer-icon.png' %}" alt="Summarize icon" style="width: 20px; height: 20px; object-fit: contain; border-radius: 4px;">
+  <span>Summarize My Logs</span>
+</button>
 
     <div class="auth-container">
       {% if user.is_authenticated %}

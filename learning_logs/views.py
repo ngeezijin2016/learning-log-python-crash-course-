@@ -6,6 +6,12 @@ from django.views.decorators.http import require_POST
 from .models import Topic, Entry
 from .forms import TopicForm, EntryForm
 
+import json
+import os
+import urllib.error
+import urllib.request
+from django.http import StreamingHttpResponse
+
 
 def index(request):
     """The home page for Learning Log."""
@@ -126,3 +132,123 @@ def delete_topic_ajax(request, topic_id):
 @login_required
 def settings(request):
     return render(request, 'learning_logs/settings.html')
+
+@login_required
+def ai_summary(request):
+    """Render the AI summary page immediately; JS connects to the live SSE stream."""
+    return render(request, 'learning_logs/ai_summary.html')
+
+
+@login_required
+def ai_summary_stream(request):
+    """Stream step updates, live thinking/reasoning, and summary tokens via SSE."""
+    def event_stream():
+        def sse(payload):
+            return f"data: {json.dumps(payload)}\n\n"
+
+        yield sse({"type": "step", "step": 1, "text": "Reading your topics and entries..."})
+
+        topics = Topic.objects.filter(owner=request.user).order_by('date_added')
+        if not topics.exists():
+            yield sse({"type": "error", "text": "No topics found yet. Add a few topics and entries first!"})
+            return
+
+        log_lines = []
+        entry_count = 0
+        for topic in topics:
+            entries = topic.entry_set.order_by('date_added')
+            if entries.exists():
+                log_lines.append(f"Topic: {topic.text}")
+                for entry in entries:
+                    entry_count += 1
+                    date_str = entry.date_added.strftime('%Y-%m-%d')
+                    log_lines.append(f"  - [{date_str}] {entry.text}")
+
+        if entry_count == 0:
+            yield sse({"type": "error", "text": "You have topics, but no entries yet. Write an entry first!"})
+            return
+
+        api_key = os.environ.get('OPENROUTER_API_KEY')
+        if not api_key:
+            yield sse({"type": "error", "text": "Server configuration error: OPENROUTER_API_KEY is missing."})
+            return
+
+        yield sse({
+            "type": "step",
+            "step": 2,
+            "text": f"Found {entry_count} entries across {topics.count()} topics. Thinking & analyzing..."
+        })
+
+        prompt = (
+            "Summarize the user's learning logs constructively using these exact bold section headers:\n"
+            "**Key Topics Covered**\n"
+            "**Main Takeaways & Progress**\n"
+            "**Suggested Next Study Steps**\n\n"
+            "Keep the tone supportive, objective, and focused on learning progress.\n\n"
+            + "\n".join(log_lines)
+        )
+
+        req_body = json.dumps({
+            "model": "openrouter/free",
+            "stream": True,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are a helpful, encouraging study coach summarizing a student's learning log.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+        }).encode("utf-8")
+
+        req = urllib.request.Request(
+            "https://openrouter.ai/api/v1/chat/completions",
+            data=req_body,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": request.build_absolute_uri('/'),
+                "X-Title": "Learning Log AI Summarizer",
+            },
+            method="POST",
+        )
+
+        started_writing = False
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                for raw_line in resp:
+                    line = raw_line.decode("utf-8", errors="ignore").strip()
+                    if not line.startswith("data: "):
+                        continue
+                    data_str = line[6:]
+                    if data_str == "[DONE]":
+                        break
+
+                    chunk = json.loads(data_str)
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+
+                    reasoning = delta.get("reasoning") or delta.get("reasoning_content")
+                    if reasoning:
+                        yield sse({"type": "thinking", "text": reasoning})
+
+                    content = delta.get("content")
+                    if content:
+                        if not started_writing:
+                            started_writing = True
+                            yield sse({"type": "step", "step": 3, "text": "Writing your summary..."})
+                        yield sse({"type": "token", "text": content})
+
+            yield sse({"type": "done"})
+
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="ignore")
+            yield sse({"type": "error", "text": f"AI service error ({e.code}): {err_body[:200]}"})
+        except Exception as e:
+            yield sse({"type": "error", "text": f"Connection error: {str(e)}"})
+
+    response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"
+    return response

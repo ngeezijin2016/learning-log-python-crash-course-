@@ -1,0 +1,265 @@
+{% extends "learning_logs/base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+  .ai-wrap {
+    max-width: 780px;
+    margin: 28px auto;
+    padding: 0 16px;
+  }
+  .ai-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .ai-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .ai-title-group h2 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+  .ai-back-btn {
+    text-decoration: none;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    font-size: 0.9rem;
+    color: inherit;
+  }
+  .ai-card {
+    border-radius: 16px;
+    padding: 22px 24px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    background: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+  }
+  body.dark-mode .ai-card,
+  [data-theme="dark"] .ai-card {
+    background: rgba(32, 34, 40, 0.85);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+  .ai-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+    font-size: 0.92rem;
+  }
+  .ai-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    opacity: 0.45;
+    transition: opacity 0.2s ease;
+  }
+  .ai-step.active,
+  .ai-step.done {
+    opacity: 1;
+  }
+  .ai-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #888;
+    flex-shrink: 0;
+  }
+  .ai-step.active .ai-dot {
+    background: #2563eb;
+    animation: aiPulse 1s infinite ease-in-out;
+  }
+  .ai-step.done .ai-dot {
+    background: #16a34a;
+  }
+  @keyframes aiPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.45); opacity: 0.55; }
+  }
+  .ai-thinking-box {
+    display: none;
+    margin-bottom: 16px;
+    border-radius: 10px;
+    border: 1px dashed rgba(128, 128, 128, 0.4);
+    padding: 10px 14px;
+    font-size: 0.86rem;
+    opacity: 0.88;
+  }
+  .ai-thinking-box summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .ai-thinking-content {
+    margin-top: 8px;
+    white-space: pre-wrap;
+    max-height: 180px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 0.82rem;
+  }
+  .ai-output {
+    line-height: 1.65;
+    font-size: 1rem;
+  }
+  .ai-output h4 {
+    margin: 18px 0 8px;
+    font-size: 1.08rem;
+  }
+  .ai-output h4:first-child {
+    margin-top: 0;
+  }
+  .ai-output ul {
+    margin: 6px 0 12px 20px;
+    padding: 0;
+  }
+  .ai-output li {
+    margin-bottom: 5px;
+  }
+  .ai-error {
+    color: #dc2626;
+    font-weight: 500;
+  }
+</style>
+
+<div class="ai-wrap">
+  <div class="ai-header">
+    <div class="ai-title-group">
+      <img src="{% static 'images/ai-summarizer-icon.png' %}" alt="AI Summarizer" width="30" height="30">
+      <h2>AI Summary of Your Logs</h2>
+    </div>
+    <a href="{% url 'learning_logs:topics' %}" class="ai-back-btn">← Back to Topics</a>
+  </div>
+
+  <div class="ai-card">
+    <div class="ai-steps" id="ai-steps">
+      <div class="ai-step active" id="step-1">
+        <span class="ai-dot"></span>
+        <span id="step-1-text">Reading your topics and entries...</span>
+      </div>
+      <div class="ai-step" id="step-2">
+        <span class="ai-dot"></span>
+        <span id="step-2-text">Analyzing patterns and thinking...</span>
+      </div>
+      <div class="ai-step" id="step-3">
+        <span class="ai-dot"></span>
+        <span id="step-3-text">Writing your summary...</span>
+      </div>
+    </div>
+
+    <details class="ai-thinking-box" id="thinking-box" open>
+      <summary id="thinking-label">AI Thinking Process</summary>
+      <div class="ai-thinking-content" id="thinking-text"></div>
+    </details>
+
+    <div class="ai-output" id="ai-output"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const outputEl = document.getElementById('ai-output');
+  const thinkingBox = document.getElementById('thinking-box');
+  const thinkingText = document.getElementById('thinking-text');
+  const thinkingLabel = document.getElementById('thinking-label');
+
+  let rawSummary = '';
+  let rawThinking = '';
+
+  function setStep(activeNum, customText) {
+    for (let i = 1; i <= 3; i++) {
+      const el = document.getElementById('step-' + i);
+      el.classList.remove('active', 'done');
+      if (i < activeNum) el.classList.add('done');
+      if (i === activeNum) {
+        el.classList.add('active');
+        if (customText) {
+          document.getElementById('step-' + i + '-text').textContent = customText;
+        }
+      }
+    }
+  }
+
+  function finishAllSteps() {
+    for (let i = 1; i <= 3; i++) {
+      const el = document.getElementById('step-' + i);
+      el.classList.remove('active');
+      el.classList.add('done');
+    }
+  }
+
+  function renderSimpleMarkdown(md) {
+    const escaped = md
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    const lines = escaped.split('\n');
+    let html = '';
+    let inList = false;
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        if (inList) { html += '</ul>'; inList = false; }
+        continue;
+      }
+      if (line.startsWith('**') && line.endsWith('**') && line.length > 4) {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += '<h4>' + line.slice(2, -2) + '</h4>';
+      } else if (line.startsWith('- ') || line.startsWith('* ')) {
+        if (!inList) { html += '<ul>'; inList = true; }
+        const item = line.slice(2).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        html += '<li>' + item + '</li>';
+      } else {
+        if (inList) { html += '</ul>'; inList = false; }
+        const para = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        html += '<p>' + para + '</p>';
+      }
+    }
+    if (inList) html += '</ul>';
+    return html;
+  }
+
+  const evtSource = new EventSource("{% url 'learning_logs:ai_summary_stream' %}");
+
+  evtSource.onmessage = function (event) {
+    const data = JSON.parse(event.data);
+
+    if (data.type === 'step') {
+      setStep(data.step, data.text);
+    } else if (data.type === 'thinking') {
+      thinkingBox.style.display = 'block';
+      rawThinking += data.text;
+      thinkingText.textContent = rawThinking;
+      thinkingText.scrollTop = thinkingText.scrollHeight;
+    } else if (data.type === 'token') {
+      rawSummary += data.text;
+      outputEl.innerHTML = renderSimpleMarkdown(rawSummary);
+    } else if (data.type === 'done') {
+      finishAllSteps();
+      if (rawThinking) {
+        thinkingLabel.textContent = 'AI Thinking Process (Complete)';
+        thinkingBox.removeAttribute('open');
+      }
+      evtSource.close();
+    } else if (data.type === 'error') {
+      outputEl.innerHTML = '<p class="ai-error">' + data.text + '</p>';
+      evtSource.close();
+    }
+  };
+
+  evtSource.onerror = function () {
+    if (!rawSummary) {
+      outputEl.innerHTML = '<p class="ai-error">Stream interrupted. Please refresh to try again.</p>';
+    }
+    evtSource.close();
+  };
+})();
+</script>
+{% endblock content %}

@@ -19,16 +19,15 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
-
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
     raise ImproperlyConfigured('Set the DJANGO_SECRET_KEY environment variable.')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'False').strip().lower() in {'true', '1', 'yes'}
+# Defaults to True locally; automatically False on Render or when DJANGO_DEBUG=False
+IS_RENDER = os.environ.get('RENDER', '').strip().lower() in {'true', '1', 'yes'}
+default_debug = 'False' if IS_RENDER else 'True'
+DEBUG = os.environ.get('DJANGO_DEBUG', default_debug).strip().lower() in {'true', '1', 'yes'}
 
 ALLOWED_HOSTS = [
     "learning-log-python-crash-course.onrender.com",
@@ -45,6 +44,7 @@ CSRF_TRUSTED_ORIGINS = [
     "https://learning-log-python-crash-course.onrender.com",
     "https://*.onrender.com",
 ]
+
 
 # Application definition
 
@@ -142,15 +142,24 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
-# WhiteNoise compressed storage (optional but recommended)
-STORAGES = {
-    'default': {
-        'BACKEND': 'django.core.files.storage.FileSystemStorage',
-    },
-    'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
-    },
-}
+if DEBUG:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+        },
+    }
+else:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
 
 
 # Email
@@ -179,4 +188,3 @@ if not DEBUG:
     SECURE_REFERRER_POLICY = 'same-origin'
     # Render / reverse-proxy TLS termination
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    
