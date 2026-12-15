@@ -39,3 +39,11 @@ python manage.py test
 ## Learn more
 
 https://sites.google.com/view/learning-log-launcher
+
+## Thanks
+
+The developer will like to thank:
+Python Crash Course 3rd Edition (Eric Matthes)
+Google
+And all the tools involved in <developing> this project.
+15.12.2026: 4.59 p.m.: 50 commit to GitHub milestone reached.
