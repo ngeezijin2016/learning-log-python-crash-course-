@@ -1,8 +1,11 @@
 import os
+import time
 import requests
+from django.core.cache import cache
 from .models import Topic, Entry
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
+COOLDOWN_SECONDS = 10
 
 BASE_SYSTEM_PROMPT = """You are a Learning Log Summarizer AI (v1.0 BETA) running on Learning Logs.
 Analyze the user's topics and entries and return a clear, encouraging summary with:
@@ -10,6 +13,17 @@ Analyze the user's topics and entries and return a clear, encouraging summary wi
 2. Main takeaways and progress
 3. Suggested next study steps
 Keep it concise and easy to read."""
+
+
+def _cooldown_key(user) -> str:
+    return f"ai_summary_cooldown_{user.id}"
+
+
+def remaining_cooldown(user) -> int:
+    until = cache.get(_cooldown_key(user))
+    if not until:
+        return 0
+    return max(0, int(until - time.monotonic()))
 
 
 def fetch_user_logs_text(user, topic_id=None) -> str:
@@ -36,6 +50,10 @@ def fetch_user_logs_text(user, topic_id=None) -> str:
 
 def summarize_user_logs(user, topic_id=None, model="openrouter/free") -> str:
     """Fetches logs for `user` and summarizes them via OpenRouter."""
+    wait = remaining_cooldown(user)
+    if wait > 0:
+        return f"Cooldown active—please wait {wait}s before summarizing again."
+
     logs_text = fetch_user_logs_text(user, topic_id=topic_id)
     if not logs_text:
         return "You don't have any learning log entries to summarize yet!"
@@ -59,11 +77,20 @@ def summarize_user_logs(user, topic_id=None, model="openrouter/free") -> str:
         ],
     }
 
+    # Start cooldown before calling the API so rapid double-clicks are caught right away
+    cache.set(
+        _cooldown_key(user),
+        time.monotonic() + COOLDOWN_SECONDS,
+        timeout=COOLDOWN_SECONDS + 2,
+    )
+
     try:
         response = requests.post(API_URL, headers=headers, json=payload, timeout=30)
         if response.status_code == 429:
             return "Hit the free OpenRouter rate limit—wait a minute and try again!"
         response.raise_for_status()
         return response.json()["choices"][0]["message"]["content"]
+    except TimeoutError:
+        return "Error: response timed out."
     except requests.RequestException as e:
         return f"Could not reach the AI service right now: {e}"
