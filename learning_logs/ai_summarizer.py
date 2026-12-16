@@ -9,13 +9,14 @@ from .models import Topic, Entry
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 COOLDOWN_SECONDS = 10
 TOTAL_VISUAL_LAYERS = 32
+MAX_SESSION_MESSAGES = 12
 
 BASE_SYSTEM_PROMPT = """You are a Learning Log Assistant AI (v1.0 BETA) running on Learning Logs.
-Use the user's learning logs context to answer their prompt directly, accurately, and encouragingly.
-- If the user asks a specific question or gives a custom instruction (for example, "How to have a developer mindset"), answer that prompt directly using relevant evidence from their logs rather than forcing a generic log summary.
+Use the user's learning logs context and earlier messages in this session to answer their prompt directly, accurately, and naturally.
+- If the user asks a specific question or gives a custom instruction, answer that prompt directly using relevant evidence from their logs and conversation history rather than forcing a generic log summary.
 - Only use the structured summary format (1. Key topics covered, 2. Main takeaways and progress, 3. Suggested next study steps) when the user asks to summarize or overview their logs.
-Keep responses clear and concise.
-- Keep responses direct and no sugarcoating."""
+- Keep responses clear, concise, direct, and with no sugarcoating."""
+
 
 def _cooldown_key(user) -> str:
     return f"ai_summary_cooldown_{user.id}"
@@ -125,7 +126,21 @@ def _latest_word_candidate(text: str) -> str:
 
 
 def _sse(payload: dict) -> str:
-    return f"data: {json.dumps(payload)}\n\n"
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _sanitize_history(history) -> list[dict]:
+    if not isinstance(history, list):
+        return []
+    cleaned = []
+    for msg in history[-MAX_SESSION_MESSAGES:]:
+        if not isinstance(msg, dict):
+            continue
+        role = msg.get("role")
+        content = msg.get("content")
+        if role in ("user", "assistant") and isinstance(content, str) and content.strip():
+            cleaned.append({"role": role, "content": content[:4000]})
+    return cleaned
 
 
 def stream_prompt_summary(
@@ -135,12 +150,15 @@ def stream_prompt_summary(
     entry_id=None,
     temperature=0.7,
     model: str = "openrouter/free",
+    chat_history=None,
+    on_complete_assistant=None,
 ):
-    """Generator yielding SSE events with live layer/temperature/prediction telemetry."""
+    """Generator yielding SSE events with session memory and live telemetry."""
     temp = _clamp_temperature(temperature)
     clean_prompt, resolved_topic_id, resolved_entry_id = parse_mentions_from_prompt(
         prompt, topic_id=topic_id, entry_id=entry_id
     )
+    history = _sanitize_history(chat_history)
 
     wait = remaining_cooldown(user)
     if wait > 0:
@@ -158,7 +176,7 @@ def stream_prompt_summary(
     yield _sse({
         "type": "step",
         "step": 1,
-        "text": "Reading your selected topic/entry and prompt...",
+        "text": "Reading your selected topic/entry, session memory, and prompt...",
     })
     yield _sse({
         "type": "telemetry",
@@ -190,10 +208,14 @@ def stream_prompt_summary(
         return
 
     user_instruction = clean_prompt or "Summarize these learning logs."
-    user_message = (
-        f"User prompt: {user_instruction}\n\n"
+    current_turn_message = (
+        f"Current prompt: {user_instruction}\n\n"
         f"Learning logs context:\n{logs_text}"
     )
+
+    messages = [{"role": "system", "content": BASE_SYSTEM_PROMPT}]
+    messages.extend(history)
+    messages.append({"role": "user", "content": current_turn_message})
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -206,10 +228,7 @@ def stream_prompt_summary(
         "model": model,
         "temperature": temp,
         "stream": True,
-        "messages": [
-            {"role": "system", "content": BASE_SYSTEM_PROMPT},
-            {"role": "user", "content": user_message},
-        ],
+        "messages": messages,
     }
 
     cache.set(
@@ -221,7 +240,7 @@ def stream_prompt_summary(
     yield _sse({
         "type": "step",
         "step": 2,
-        "text": "Forwarding prompt across reasoning & prediction pass...",
+        "text": "Forwarding prompt & session context across reasoning pass...",
     })
     yield _sse({
         "type": "telemetry",
@@ -243,6 +262,7 @@ def stream_prompt_summary(
                 yield _sse({"type": "error", "text": "Hit the free OpenRouter rate limit—wait a minute and try again!"})
                 return
             response.raise_for_status()
+            response.encoding = "utf-8"
 
             for raw_line in response.iter_lines(decode_unicode=True):
                 if not raw_line:
@@ -263,7 +283,7 @@ def stream_prompt_summary(
                     continue
                 delta = choices[0].get("delta") or {}
 
-                reasoning_piece = delta.get("reasoning") or ""
+                reasoning_piece = delta.get("reasoning") or delta.get("reasoning_content") or ""
                 content_piece = delta.get("content") or ""
 
                 if reasoning_piece:
@@ -299,6 +319,9 @@ def stream_prompt_summary(
                     })
                     yield _sse({"type": "token", "text": content_piece})
 
+        if accumulated_content and callable(on_complete_assistant):
+            on_complete_assistant(user_instruction, accumulated_content)
+
         yield _sse({
             "type": "telemetry",
             "layer": TOTAL_VISUAL_LAYERS,
@@ -313,52 +336,3 @@ def stream_prompt_summary(
         yield _sse({"type": "error", "text": "Error: response timed out."})
     except requests.RequestException as e:
         yield _sse({"type": "error", "text": f"Could not reach the AI service right now: {e}"})
-
-
-def summarize_user_logs(user, topic_id=None, entry_id=None, temperature=0.7, model="openrouter/free") -> str:
-    """Non-streaming summary helper preserving compatibility with existing callers."""
-    wait = remaining_cooldown(user)
-    if wait > 0:
-        return f"Cooldown active—please wait {wait}s before summarizing again."
-
-    logs_text = fetch_user_logs_text(user, topic_id=topic_id, entry_id=entry_id)
-    if not logs_text:
-        return "You don't have any learning log entries to summarize yet!"
-
-    api_key = os.environ.get("OPENROUTER_API_KEY")
-    if not api_key:
-        return "Server configuration error: OPENROUTER_API_KEY is missing."
-
-    temp = _clamp_temperature(temperature)
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://learning-log-python-crash-course.onrender.com",
-        "X-Title": "Learning Log Summarizer",
-    }
-
-    payload = {
-        "model": model,
-        "temperature": temp,
-        "messages": [
-            {"role": "system", "content": BASE_SYSTEM_PROMPT},
-            {"role": "user", "content": f"Summarize these learning logs:\n\n{logs_text}"},
-        ],
-    }
-
-    cache.set(
-        _cooldown_key(user),
-        time.monotonic() + COOLDOWN_SECONDS,
-        timeout=COOLDOWN_SECONDS + 2,
-    )
-
-    try:
-        response = requests.post(API_URL, headers=headers, json=payload, timeout=30)
-        if response.status_code == 429:
-            return "Hit the free OpenRouter rate limit—wait a minute and try again!"
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
-    except TimeoutError:
-        return "Error: response timed out."
-    except requests.RequestException as e:
-        return f"Could not reach the AI service right now: {e}"

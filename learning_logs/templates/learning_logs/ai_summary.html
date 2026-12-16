@@ -5,7 +5,7 @@
 <style>
   .ai-wrap {
     max-width: 780px;
-    margin: 28px auto 150px;
+    margin: 28px auto 190px;
     padding: 0 16px;
   }
   .ai-header {
@@ -32,26 +32,49 @@
     font-size: 0.9rem;
     color: inherit;
   }
+  .ai-conversation {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
   .ai-card {
     border-radius: 16px;
-    padding: 22px 24px;
+    padding: 20px 24px;
     border: 1px solid rgba(128, 128, 128, 0.25);
-    background: rgba(255, 255, 255, 0.72);
+    background: rgba(255, 255, 255, 0.78);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
   }
   body.dark-mode .ai-card,
   [data-theme="dark"] .ai-card {
-    background: rgba(32, 34, 40, 0.85);
+    background: rgba(32, 34, 40, 0.88);
     border-color: rgba(255, 255, 255, 0.14);
+  }
+  .ai-turn-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.16);
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+  .ai-turn-badge {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.14);
+    color: #2563eb;
+    font-size: 0.78rem;
   }
   .ai-steps {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding-bottom: 16px;
-    margin-bottom: 16px;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
     border-bottom: 1px solid rgba(128, 128, 128, 0.2);
-    font-size: 0.92rem;
+    font-size: 0.9rem;
   }
   .ai-step {
     display: flex;
@@ -84,7 +107,7 @@
   }
   .ai-thinking-box {
     display: none;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
     border-radius: 10px;
     border: 1px dashed rgba(128, 128, 128, 0.4);
     padding: 10px 14px;
@@ -126,7 +149,7 @@
     font-weight: 500;
   }
 
-  /* Floating telemetry bar + Fluent prompt bar */
+  /* Floating prompt pill + telemetry bar + fluent prompt bar */
   .ai-dock-container {
     position: fixed;
     left: 50%;
@@ -137,6 +160,41 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+  .ai-prompt-pill {
+    align-self: flex-start;
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    background: rgba(37, 99, 235, 0.14);
+    border: 1px solid rgba(37, 99, 235, 0.35);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+  }
+  body.dark-mode .ai-prompt-pill,
+  [data-theme="dark"] .ai-prompt-pill {
+    background: rgba(30, 41, 59, 0.92);
+    border-color: rgba(96, 165, 250, 0.4);
+    color: #e2e8f0;
+  }
+  .ai-pill-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.75;
+    flex-shrink: 0;
+  }
+  .ai-pill-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
   }
   .ai-telemetry-bar {
     display: flex;
@@ -149,13 +207,13 @@
     font-size: 0.82rem;
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    background: rgba(248, 250, 252, 0.88);
+    background: rgba(248, 250, 252, 0.9);
     border: 1px solid rgba(37, 99, 235, 0.28);
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
   }
   body.dark-mode .ai-telemetry-bar,
   [data-theme="dark"] .ai-telemetry-bar {
-    background: rgba(24, 27, 34, 0.9);
+    background: rgba(24, 27, 34, 0.92);
     border-color: rgba(96, 165, 250, 0.3);
     color: #f1f5f9;
   }
@@ -181,13 +239,13 @@
     padding: 10px 12px;
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.94);
     border: 1px solid rgba(128, 128, 128, 0.3);
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
   }
   body.dark-mode .ai-prompt-shell,
   [data-theme="dark"] .ai-prompt-shell {
-    background: rgba(29, 32, 39, 0.94);
+    background: rgba(29, 32, 39, 0.95);
     border-color: rgba(255, 255, 255, 0.16);
   }
   .ai-mention-popup {
@@ -293,32 +351,15 @@
     <a href="{% url 'learning_logs:topics' %}" class="ai-back-btn">← Back to Topics</a>
   </div>
 
-  <div class="ai-card">
-    <div class="ai-steps" id="ai-steps">
-      <div class="ai-step active" id="step-1">
-        <span class="ai-dot"></span>
-        <span id="step-1-text">Reading your topics and entries...</span>
-      </div>
-      <div class="ai-step" id="step-2">
-        <span class="ai-dot"></span>
-        <span id="step-2-text">Analyzing patterns and thinking...</span>
-      </div>
-      <div class="ai-step" id="step-3">
-        <span class="ai-dot"></span>
-        <span id="step-3-text">Writing your summary...</span>
-      </div>
-    </div>
-
-    <details class="ai-thinking-box" id="thinking-box" open>
-      <summary id="thinking-label">AI Thinking Process</summary>
-      <div class="ai-thinking-content" id="thinking-text"></div>
-    </details>
-
-    <div class="ai-output" id="ai-output"></div>
-  </div>
+  <div class="ai-conversation" id="ai-conversation"></div>
 </div>
 
 <div class="ai-dock-container" id="ai-dock">
+  <div class="ai-prompt-pill" id="ai-prompt-pill" aria-live="polite">
+    <span class="ai-pill-tag">Prompt</span>
+    <span class="ai-pill-text" id="ai-pill-text">Summarize learning logs</span>
+  </div>
+
   <div class="ai-telemetry-bar" id="ai-telemetry-bar" aria-live="polite">
     <span class="ai-telemetry-item">
       <span class="ai-telemetry-label">Layer</span>
@@ -367,10 +408,8 @@
 
 <script>
 (function () {
-  const outputEl = document.getElementById('ai-output');
-  const thinkingBox = document.getElementById('thinking-box');
-  const thinkingText = document.getElementById('thinking-text');
-  const thinkingLabel = document.getElementById('thinking-label');
+  const conversationEl = document.getElementById('ai-conversation');
+  const pillTextEl = document.getElementById('ai-pill-text');
 
   const layerEl = document.getElementById('telemetry-layer');
   const tempEl = document.getElementById('telemetry-temp');
@@ -386,11 +425,24 @@
   const mentionsUrl = "{% url 'learning_logs:ai_mentions' %}";
   const baseStreamUrl = "{% url 'learning_logs:ai_summary_stream' %}";
 
-  let rawSummary = '';
-  let rawThinking = '';
   let activeSource = null;
   let mentionItems = [];
   let selectedIndex = 0;
+  let turnCounter = 0;
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function updatePromptPill(promptText) {
+    pillTextEl.textContent = promptText && promptText.trim()
+      ? promptText.trim()
+      : 'Summarize learning logs';
+  }
 
   function updateTelemetry({ layer, totalLayers = 32, temperature, predictingWord, status }) {
     if (typeof layer === 'number') {
@@ -407,34 +459,8 @@
     }
   }
 
-  function setStep(activeNum, customText) {
-    for (let i = 1; i <= 3; i++) {
-      const el = document.getElementById('step-' + i);
-      el.classList.remove('active', 'done');
-      if (i < activeNum) el.classList.add('done');
-      if (i === activeNum) {
-        el.classList.add('active');
-        if (customText) {
-          document.getElementById('step-' + i + '-text').textContent = customText;
-        }
-      }
-    }
-  }
-
-  function finishAllSteps() {
-    for (let i = 1; i <= 3; i++) {
-      const el = document.getElementById('step-' + i);
-      el.classList.remove('active');
-      el.classList.add('done');
-    }
-  }
-
   function renderSimpleMarkdown(md) {
-    const escaped = md
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-
+    const escaped = escapeHtml(md);
     const lines = escaped.split('\n');
     let html = '';
     let inList = false;
@@ -462,6 +488,67 @@
     return html;
   }
 
+  function createTurnCard(promptLabel) {
+    turnCounter += 1;
+    const card = document.createElement('section');
+    card.className = 'ai-card ai-turn';
+    card.innerHTML = `
+      <div class="ai-turn-header">
+        <span>${escapeHtml(promptLabel || 'Summarize learning logs')}</span>
+        <span class="ai-turn-badge">Turn #${turnCounter}</span>
+      </div>
+      <div class="ai-steps">
+        <div class="ai-step active" data-step="1">
+          <span class="ai-dot"></span>
+          <span class="ai-step-text">Reading your selected topic/entry and prompt...</span>
+        </div>
+        <div class="ai-step" data-step="2">
+          <span class="ai-dot"></span>
+          <span class="ai-step-text">Analyzing patterns and thinking...</span>
+        </div>
+        <div class="ai-step" data-step="3">
+          <span class="ai-dot"></span>
+          <span class="ai-step-text">Writing response...</span>
+        </div>
+      </div>
+      <details class="ai-thinking-box" open>
+        <summary class="ai-thinking-label">AI Thinking Process</summary>
+        <div class="ai-thinking-content"></div>
+      </details>
+      <div class="ai-output"></div>
+    `;
+    // Append at the bottom so earlier responses remain above
+    conversationEl.appendChild(card);
+
+    return {
+      card,
+      outputEl: card.querySelector('.ai-output'),
+      thinkingBox: card.querySelector('.ai-thinking-box'),
+      thinkingText: card.querySelector('.ai-thinking-content'),
+      thinkingLabel: card.querySelector('.ai-thinking-label'),
+      setStep(activeNum, customText) {
+        card.querySelectorAll('.ai-step').forEach((el) => {
+          const num = Number(el.getAttribute('data-step'));
+          el.classList.remove('active', 'done');
+          if (num < activeNum) el.classList.add('done');
+          if (num === activeNum) {
+            el.classList.add('active');
+            if (customText) {
+              const txt = el.querySelector('.ai-step-text');
+              if (txt) txt.textContent = customText;
+            }
+          }
+        });
+      },
+      finishSteps() {
+        card.querySelectorAll('.ai-step').forEach((el) => {
+          el.classList.remove('active');
+          el.classList.add('done');
+        });
+      },
+    };
+  }
+
   function getActiveAtQuery() {
     const pos = inputEl.selectionStart ?? inputEl.value.length;
     const beforeCursor = inputEl.value.slice(0, pos);
@@ -479,8 +566,7 @@
     const info = getActiveAtQuery();
     if (!info) return;
     const current = inputEl.value;
-    const updated = current.slice(0, info.startIndex) + item.insert + current.slice(info.endIndex);
-    inputEl.value = updated;
+    inputEl.value = current.slice(0, info.startIndex) + item.insert + current.slice(info.endIndex);
     hideMentionPopup();
     inputEl.focus();
   }
@@ -493,8 +579,8 @@
     }
     popupEl.innerHTML = mentionItems.map((item, idx) => `
       <button type="button" class="ai-mention-item ${idx === selectedIndex ? 'selected' : ''}" data-idx="${idx}">
-        <span>${item.label.replace(/</g, '&lt;')}</span>
-        <span class="ai-mention-sub">${item.subtitle.replace(/</g, '&lt;')}</span>
+        <span>${escapeHtml(item.label)}</span>
+        <span class="ai-mention-sub">${escapeHtml(item.subtitle)}</span>
       </button>
     `).join('');
     popupEl.style.display = 'block';
@@ -531,14 +617,11 @@
       activeSource = null;
     }
 
-    rawSummary = '';
-    rawThinking = '';
-    outputEl.innerHTML = '';
-    thinkingText.textContent = '';
-    thinkingLabel.textContent = 'AI Thinking Process';
-    thinkingBox.style.display = 'none';
-    thinkingBox.setAttribute('open', '');
-    setStep(1, 'Reading your topics and entries...');
+    updatePromptPill(prompt);
+    const turn = createTurnCard(prompt);
+    let rawSummary = '';
+    let rawThinking = '';
+
     updateTelemetry({
       layer: 1,
       totalLayers: 32,
@@ -567,26 +650,26 @@
           status: data.status,
         });
       } else if (data.type === 'step') {
-        setStep(data.step, data.text);
+        turn.setStep(data.step, data.text);
       } else if (data.type === 'thinking') {
-        thinkingBox.style.display = 'block';
+        turn.thinkingBox.style.display = 'block';
         rawThinking += data.text;
-        thinkingText.textContent = rawThinking;
-        thinkingText.scrollTop = thinkingText.scrollHeight;
+        turn.thinkingText.textContent = rawThinking;
+        turn.thinkingText.scrollTop = turn.thinkingText.scrollHeight;
       } else if (data.type === 'token') {
         rawSummary += data.text;
-        outputEl.innerHTML = renderSimpleMarkdown(rawSummary);
+        turn.outputEl.innerHTML = renderSimpleMarkdown(rawSummary);
       } else if (data.type === 'done') {
-        finishAllSteps();
+        turn.finishSteps();
         if (rawThinking) {
-          thinkingLabel.textContent = 'AI Thinking Process (Complete)';
-          thinkingBox.removeAttribute('open');
+          turn.thinkingLabel.textContent = 'AI Thinking Process (Complete)';
+          turn.thinkingBox.removeAttribute('open');
         }
         sendBtnEl.disabled = false;
         evtSource.close();
         activeSource = null;
       } else if (data.type === 'error') {
-        outputEl.innerHTML = '<p class="ai-error">' + data.text + '</p>';
+        turn.outputEl.innerHTML = '<p class="ai-error">' + escapeHtml(data.text) + '</p>';
         updateTelemetry({
           temperature,
           predictingWord: '—',
@@ -600,7 +683,7 @@
 
     evtSource.onerror = function () {
       if (!rawSummary) {
-        outputEl.innerHTML = '<p class="ai-error">Stream interrupted. Please try sending again.</p>';
+        turn.outputEl.innerHTML = '<p class="ai-error">Stream interrupted. Please try sending again.</p>';
       }
       updateTelemetry({ status: 'Interrupted', predictingWord: '—' });
       sendBtnEl.disabled = false;
@@ -644,6 +727,7 @@
     tempInputEl.value = tempVal.toFixed(1);
     hideMentionPopup();
     startStream({ prompt: promptVal, temperature: tempVal });
+    inputEl.value = '';
   });
 
   // Initial load summary

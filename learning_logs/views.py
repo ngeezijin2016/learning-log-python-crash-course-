@@ -4,6 +4,8 @@ from django.http import Http404, JsonResponse
 from django.views.decorators.http import require_POST
 from .ai_summarizer import get_mention_candidates, stream_prompt_summary
 
+from django.views.decorators.http import require_POST
+from .ai_summarizer import MAX_SESSION_MESSAGES, get_mention_candidates, stream_prompt_summary
 from .models import Topic, Entry
 from .forms import TopicForm, EntryForm
 
@@ -148,11 +150,20 @@ def ai_summary(request):
 
 @login_required
 def ai_summary_stream(request):
-    """Stream telemetry, step updates, thinking, and tokens from ai_summarizer."""
+    """Stream telemetry, thinking, and tokens with session conversation memory."""
     prompt = request.GET.get("prompt", "")
     topic_id = request.GET.get("topic_id") or None
     entry_id = request.GET.get("entry_id") or None
     temperature = request.GET.get("temperature", "0.7")
+
+    history = request.session.get("ai_chat_history") or []
+
+    def save_turn(user_text, assistant_text):
+        updated = list(history)
+        updated.append({"role": "user", "content": user_text})
+        updated.append({"role": "assistant", "content": assistant_text})
+        request.session["ai_chat_history"] = updated[-MAX_SESSION_MESSAGES:]
+        request.session.modified = True
 
     generator = stream_prompt_summary(
         user=request.user,
@@ -160,6 +171,8 @@ def ai_summary_stream(request):
         topic_id=topic_id,
         entry_id=entry_id,
         temperature=temperature,
+        chat_history=history,
+        on_complete_assistant=save_turn,
     )
     response = StreamingHttpResponse(generator, content_type="text/event-stream")
     response["Cache-Control"] = "no-cache"
