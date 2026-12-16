@@ -5,7 +5,7 @@
 <style>
   .ai-wrap {
     max-width: 780px;
-    margin: 28px auto;
+    margin: 28px auto 150px;
     padding: 0 16px;
   }
   .ai-header {
@@ -125,6 +125,163 @@
     color: #dc2626;
     font-weight: 500;
   }
+
+  /* Floating telemetry bar + Fluent prompt bar */
+  .ai-dock-container {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    width: min(780px, calc(100% - 24px));
+    z-index: 1040;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ai-telemetry-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background: rgba(248, 250, 252, 0.88);
+    border: 1px solid rgba(37, 99, 235, 0.28);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  }
+  body.dark-mode .ai-telemetry-bar,
+  [data-theme="dark"] .ai-telemetry-bar {
+    background: rgba(24, 27, 34, 0.9);
+    border-color: rgba(96, 165, 250, 0.3);
+    color: #f1f5f9;
+  }
+  .ai-telemetry-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ai-telemetry-label {
+    opacity: 0.68;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.72rem;
+  }
+  .ai-telemetry-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 600;
+  }
+  .ai-prompt-shell {
+    position: relative;
+    border-radius: 18px;
+    padding: 10px 12px;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
+  }
+  body.dark-mode .ai-prompt-shell,
+  [data-theme="dark"] .ai-prompt-shell {
+    background: rgba(29, 32, 39, 0.94);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+  .ai-mention-popup {
+    display: none;
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: calc(100% + 8px);
+    max-height: 220px;
+    overflow-y: auto;
+    border-radius: 12px;
+    padding: 6px;
+    background: #ffffff;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+    z-index: 1050;
+  }
+  body.dark-mode .ai-mention-popup,
+  [data-theme="dark"] .ai-mention-popup {
+    background: #1e222b;
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #f8fafc;
+  }
+  .ai-mention-item {
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+  }
+  .ai-mention-item:hover,
+  .ai-mention-item.selected {
+    background: rgba(37, 99, 235, 0.14);
+  }
+  .ai-mention-sub {
+    font-size: 0.76rem;
+    opacity: 0.68;
+  }
+  .ai-prompt-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ai-prompt-input {
+    flex: 1;
+    border: 1px solid rgba(128, 128, 128, 0.28);
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 0.94rem;
+    background: transparent;
+    color: inherit;
+    outline: none;
+  }
+  .ai-prompt-input:focus {
+    border-color: #2563eb;
+  }
+  .ai-temp-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8rem;
+    padding: 0 4px;
+  }
+  .ai-temp-input {
+    width: 58px;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 8px;
+    padding: 6px 6px;
+    font-size: 0.84rem;
+    background: transparent;
+    color: inherit;
+  }
+  .ai-send-btn {
+    border: 0;
+    border-radius: 12px;
+    padding: 9px 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    background: #2563eb;
+    color: #fff;
+    cursor: pointer;
+  }
+  .ai-send-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
 </style>
 
 <div class="ai-wrap">
@@ -161,6 +318,53 @@
   </div>
 </div>
 
+<div class="ai-dock-container" id="ai-dock">
+  <div class="ai-telemetry-bar" id="ai-telemetry-bar" aria-live="polite">
+    <span class="ai-telemetry-item">
+      <span class="ai-telemetry-label">Layer</span>
+      <span class="ai-telemetry-val" id="telemetry-layer">0 / 32</span>
+    </span>
+    <span class="ai-telemetry-item">
+      <span class="ai-telemetry-label">Temp</span>
+      <span class="ai-telemetry-val" id="telemetry-temp">0.7</span>
+    </span>
+    <span class="ai-telemetry-item">
+      <span class="ai-telemetry-label">Predicting</span>
+      <span class="ai-telemetry-val" id="telemetry-word">—</span>
+    </span>
+    <span class="ai-telemetry-item">
+      <span class="ai-telemetry-label">Status</span>
+      <span class="ai-telemetry-val" id="telemetry-status">Idle</span>
+    </span>
+  </div>
+
+  <form class="ai-prompt-shell" id="ai-prompt-form" autocomplete="off">
+    <div class="ai-mention-popup" id="ai-mention-popup" role="listbox"></div>
+    <div class="ai-prompt-row">
+      <input
+        type="text"
+        id="ai-prompt-input"
+        class="ai-prompt-input"
+        placeholder="Ask AI or type @ to pick a topic or entry..."
+        aria-label="AI Prompt"
+      />
+      <label class="ai-temp-control" title="Sampling temperature (0.0 to 2.0)">
+        <span>T</span>
+        <input
+          type="number"
+          id="ai-temp-input"
+          class="ai-temp-input"
+          min="0"
+          max="2"
+          step="0.1"
+          value="0.7"
+        />
+      </label>
+      <button type="submit" id="ai-send-btn" class="ai-send-btn">Send</button>
+    </div>
+  </form>
+</div>
+
 <script>
 (function () {
   const outputEl = document.getElementById('ai-output');
@@ -168,8 +372,40 @@
   const thinkingText = document.getElementById('thinking-text');
   const thinkingLabel = document.getElementById('thinking-label');
 
+  const layerEl = document.getElementById('telemetry-layer');
+  const tempEl = document.getElementById('telemetry-temp');
+  const wordEl = document.getElementById('telemetry-word');
+  const statusEl = document.getElementById('telemetry-status');
+
+  const formEl = document.getElementById('ai-prompt-form');
+  const inputEl = document.getElementById('ai-prompt-input');
+  const tempInputEl = document.getElementById('ai-temp-input');
+  const sendBtnEl = document.getElementById('ai-send-btn');
+  const popupEl = document.getElementById('ai-mention-popup');
+
+  const mentionsUrl = "{% url 'learning_logs:ai_mentions' %}";
+  const baseStreamUrl = "{% url 'learning_logs:ai_summary_stream' %}";
+
   let rawSummary = '';
   let rawThinking = '';
+  let activeSource = null;
+  let mentionItems = [];
+  let selectedIndex = 0;
+
+  function updateTelemetry({ layer, totalLayers = 32, temperature, predictingWord, status }) {
+    if (typeof layer === 'number') {
+      layerEl.textContent = `${layer} / ${totalLayers}`;
+    }
+    if (temperature !== undefined && temperature !== null) {
+      tempEl.textContent = Number(temperature).toFixed(1);
+    }
+    if (predictingWord !== undefined && predictingWord !== null) {
+      wordEl.textContent = predictingWord || '—';
+    }
+    if (status) {
+      statusEl.textContent = status;
+    }
+  }
 
   function setStep(activeNum, customText) {
     for (let i = 1; i <= 3; i++) {
@@ -226,40 +462,192 @@
     return html;
   }
 
-  const evtSource = new EventSource("{% url 'learning_logs:ai_summary_stream' %}");
+  function getActiveAtQuery() {
+    const pos = inputEl.selectionStart ?? inputEl.value.length;
+    const beforeCursor = inputEl.value.slice(0, pos);
+    const match = beforeCursor.match(/(?:^|\s)@([^\s@]*)$/);
+    return match ? { query: match[1], startIndex: pos - match[1].length - 1, endIndex: pos } : null;
+  }
 
-  evtSource.onmessage = function (event) {
-    const data = JSON.parse(event.data);
+  function hideMentionPopup() {
+    popupEl.style.display = 'none';
+    mentionItems = [];
+    selectedIndex = 0;
+  }
 
-    if (data.type === 'step') {
-      setStep(data.step, data.text);
-    } else if (data.type === 'thinking') {
-      thinkingBox.style.display = 'block';
-      rawThinking += data.text;
-      thinkingText.textContent = rawThinking;
-      thinkingText.scrollTop = thinkingText.scrollHeight;
-    } else if (data.type === 'token') {
-      rawSummary += data.text;
-      outputEl.innerHTML = renderSimpleMarkdown(rawSummary);
-    } else if (data.type === 'done') {
-      finishAllSteps();
-      if (rawThinking) {
-        thinkingLabel.textContent = 'AI Thinking Process (Complete)';
-        thinkingBox.removeAttribute('open');
+  function insertMention(item) {
+    const info = getActiveAtQuery();
+    if (!info) return;
+    const current = inputEl.value;
+    const updated = current.slice(0, info.startIndex) + item.insert + current.slice(info.endIndex);
+    inputEl.value = updated;
+    hideMentionPopup();
+    inputEl.focus();
+  }
+
+  function renderMentionPopup() {
+    if (!mentionItems.length) {
+      popupEl.innerHTML = '<div class="ai-mention-item"><span class="ai-mention-sub">No matching topics or entries</span></div>';
+      popupEl.style.display = 'block';
+      return;
+    }
+    popupEl.innerHTML = mentionItems.map((item, idx) => `
+      <button type="button" class="ai-mention-item ${idx === selectedIndex ? 'selected' : ''}" data-idx="${idx}">
+        <span>${item.label.replace(/</g, '&lt;')}</span>
+        <span class="ai-mention-sub">${item.subtitle.replace(/</g, '&lt;')}</span>
+      </button>
+    `).join('');
+    popupEl.style.display = 'block';
+
+    popupEl.querySelectorAll('.ai-mention-item[data-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-idx'));
+        if (mentionItems[idx]) insertMention(mentionItems[idx]);
+      });
+    });
+  }
+
+  async function refreshMentionPopup() {
+    const info = getActiveAtQuery();
+    if (!info) {
+      hideMentionPopup();
+      return;
+    }
+    try {
+      const resp = await fetch(`${mentionsUrl}?q=${encodeURIComponent(info.query)}`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      mentionItems = data.items || [];
+      selectedIndex = 0;
+      renderMentionPopup();
+    } catch (_) {
+      hideMentionPopup();
+    }
+  }
+
+  function startStream({ prompt = '', temperature = 0.7 } = {}) {
+    if (activeSource) {
+      activeSource.close();
+      activeSource = null;
+    }
+
+    rawSummary = '';
+    rawThinking = '';
+    outputEl.innerHTML = '';
+    thinkingText.textContent = '';
+    thinkingLabel.textContent = 'AI Thinking Process';
+    thinkingBox.style.display = 'none';
+    thinkingBox.setAttribute('open', '');
+    setStep(1, 'Reading your topics and entries...');
+    updateTelemetry({
+      layer: 1,
+      totalLayers: 32,
+      temperature,
+      predictingWord: '—',
+      status: 'Connecting',
+    });
+    sendBtnEl.disabled = true;
+
+    const params = new URLSearchParams({
+      prompt,
+      temperature: String(temperature),
+    });
+    const evtSource = new EventSource(`${baseStreamUrl}?${params.toString()}`);
+    activeSource = evtSource;
+
+    evtSource.onmessage = function (event) {
+      const data = JSON.parse(event.data);
+
+      if (data.type === 'telemetry') {
+        updateTelemetry({
+          layer: data.layer,
+          totalLayers: data.total_layers || 32,
+          temperature: data.temperature,
+          predictingWord: data.predicting_word,
+          status: data.status,
+        });
+      } else if (data.type === 'step') {
+        setStep(data.step, data.text);
+      } else if (data.type === 'thinking') {
+        thinkingBox.style.display = 'block';
+        rawThinking += data.text;
+        thinkingText.textContent = rawThinking;
+        thinkingText.scrollTop = thinkingText.scrollHeight;
+      } else if (data.type === 'token') {
+        rawSummary += data.text;
+        outputEl.innerHTML = renderSimpleMarkdown(rawSummary);
+      } else if (data.type === 'done') {
+        finishAllSteps();
+        if (rawThinking) {
+          thinkingLabel.textContent = 'AI Thinking Process (Complete)';
+          thinkingBox.removeAttribute('open');
+        }
+        sendBtnEl.disabled = false;
+        evtSource.close();
+        activeSource = null;
+      } else if (data.type === 'error') {
+        outputEl.innerHTML = '<p class="ai-error">' + data.text + '</p>';
+        updateTelemetry({
+          temperature,
+          predictingWord: '—',
+          status: 'Error',
+        });
+        sendBtnEl.disabled = false;
+        evtSource.close();
+        activeSource = null;
       }
-      evtSource.close();
-    } else if (data.type === 'error') {
-      outputEl.innerHTML = '<p class="ai-error">' + data.text + '</p>';
-      evtSource.close();
-    }
-  };
+    };
 
-  evtSource.onerror = function () {
-    if (!rawSummary) {
-      outputEl.innerHTML = '<p class="ai-error">Stream interrupted. Please refresh to try again.</p>';
+    evtSource.onerror = function () {
+      if (!rawSummary) {
+        outputEl.innerHTML = '<p class="ai-error">Stream interrupted. Please try sending again.</p>';
+      }
+      updateTelemetry({ status: 'Interrupted', predictingWord: '—' });
+      sendBtnEl.disabled = false;
+      evtSource.close();
+      activeSource = null;
+    };
+  }
+
+  inputEl.addEventListener('input', refreshMentionPopup);
+  inputEl.addEventListener('click', refreshMentionPopup);
+
+  inputEl.addEventListener('keydown', function (e) {
+    if (popupEl.style.display === 'block' && mentionItems.length) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        selectedIndex = (selectedIndex + 1) % mentionItems.length;
+        renderMentionPopup();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        selectedIndex = (selectedIndex - 1 + mentionItems.length) % mentionItems.length;
+        renderMentionPopup();
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        insertMention(mentionItems[selectedIndex]);
+      } else if (e.key === 'Escape') {
+        hideMentionPopup();
+      }
     }
-    evtSource.close();
-  };
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!formEl.contains(e.target)) {
+      hideMentionPopup();
+    }
+  });
+
+  formEl.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const promptVal = inputEl.value.trim();
+    const tempVal = Math.max(0, Math.min(2, parseFloat(tempInputEl.value) || 0.7));
+    tempInputEl.value = tempVal.toFixed(1);
+    hideMentionPopup();
+    startStream({ prompt: promptVal, temperature: tempVal });
+  });
+
+  // Initial load summary
+  startStream({ prompt: '', temperature: parseFloat(tempInputEl.value) || 0.7 });
 })();
 </script>
 {% endblock content %}

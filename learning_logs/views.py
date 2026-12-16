@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.views.decorators.http import require_POST
+from .ai_summarizer import get_mention_candidates
 
 from .models import Topic, Entry
 from .forms import TopicForm, EntryForm
@@ -16,6 +17,12 @@ from django.http import StreamingHttpResponse
 def index(request):
     """The home page for Learning Log."""
     return render(request, 'learning_logs/index.html')
+
+@login_required
+def ai_mentions(request):
+    q = request.GET.get("q", "")
+    items = get_mention_candidates(request.user, query=q)
+    return JsonResponse({"items": items})
 
 
 @login_required

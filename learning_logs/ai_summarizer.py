@@ -1,4 +1,6 @@
+import json
 import os
+import re
 import time
 import requests
 from django.core.cache import cache
@@ -6,13 +8,15 @@ from .models import Topic, Entry
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 COOLDOWN_SECONDS = 10
+TOTAL_VISUAL_LAYERS = 32
 
 BASE_SYSTEM_PROMPT = """You are a Learning Log Summarizer AI (v1.0 BETA) running on Learning Logs.
-Analyze the user's topics and entries and return a clear, encouraging summary with:
+Analyze the user's topics and entries and return a clear, encouraging response tailored to their prompt.
+When summarizing logs, include:
 1. Key topics covered
 2. Main takeaways and progress
 3. Suggested next study steps
-Keep it concise and easy to read."""
+Keep it concise, accurate, and easy to read."""
 
 
 def _cooldown_key(user) -> str:
@@ -26,8 +30,69 @@ def remaining_cooldown(user) -> int:
     return max(0, int(until - time.monotonic()))
 
 
-def fetch_user_logs_text(user, topic_id=None) -> str:
-    """Pulls the logged-in user's topics and entries from Django's database."""
+def get_mention_candidates(user, query: str = "") -> list[dict]:
+    """Returns matching topics and entries for the '@' popup."""
+    q = (query or "").strip().lower()
+    items = []
+
+    topics = Topic.objects.filter(owner=user).order_by("-date_added")[:25]
+    for topic in topics:
+        topic_label = f"Topic: {topic.text}"
+        if not q or q in topic_label.lower() or q in str(topic.id):
+            items.append({
+                "kind": "topic",
+                "id": topic.id,
+                "label": topic_label,
+                "subtitle": f"Topic #{topic.id}",
+                "insert": f"@topic:{topic.id} ",
+            })
+
+        entries = Entry.objects.filter(topic=topic).order_by("-date_added")[:15]
+        for entry in entries:
+            snippet = " ".join(entry.text.split())
+            short_text = snippet if len(snippet) <= 52 else snippet[:49] + "..."
+            entry_label = f"Entry #{entry.id}: {short_text}"
+            if (
+                not q
+                or q in entry_label.lower()
+                or q in topic.text.lower()
+                or q in f"entry #{entry.id}"
+            ):
+                items.append({
+                    "kind": "entry",
+                    "id": entry.id,
+                    "topic_id": topic.id,
+                    "label": entry_label,
+                    "subtitle": f"{topic.text} • {entry.date_added.strftime('%Y-%m-%d')}",
+                    "insert": f"@entry:{entry.id} ",
+                })
+
+    return items[:20]
+
+
+def parse_mentions_from_prompt(prompt: str, topic_id=None, entry_id=None):
+    """Extracts @topic:<id> or @entry:<id> tokens if present in the prompt."""
+    clean_prompt = prompt or ""
+    if not entry_id:
+        m_entry = re.search(r"@entry:(\d+)\b", clean_prompt, re.IGNORECASE)
+        if m_entry:
+            entry_id = int(m_entry.group(1))
+    if not topic_id:
+        m_topic = re.search(r"@topic:(\d+)\b", clean_prompt, re.IGNORECASE)
+        if m_topic:
+            topic_id = int(m_topic.group(1))
+    return clean_prompt.strip(), topic_id, entry_id
+
+
+def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
+    """Pulls the logged-in user's topics and/or specific entry from Django's database."""
+    if entry_id:
+        entry = Entry.objects.filter(id=entry_id, topic__owner=user).select_related("topic").first()
+        if not entry:
+            return ""
+        date_str = entry.date_added.strftime("%Y-%m-%d")
+        return f"=== Topic: {entry.topic.text} ===\n[Entry #{entry.id} | {date_str}] {entry.text}"
+
     topics = Topic.objects.filter(owner=user)
     if topic_id:
         topics = topics.filter(id=topic_id)
@@ -43,24 +108,94 @@ def fetch_user_logs_text(user, topic_id=None) -> str:
             lines.append("(No entries yet)")
         for entry in entries:
             date_str = entry.date_added.strftime("%Y-%m-%d")
-            lines.append(f"[{date_str}] {entry.text}")
+            lines.append(f"[Entry #{entry.id} | {date_str}] {entry.text}")
 
     return "\n".join(lines)
 
 
-def summarize_user_logs(user, topic_id=None, model="openrouter/free") -> str:
-    """Fetches logs for `user` and summarizes them via OpenRouter."""
+def _clamp_temperature(temp) -> float:
+    try:
+        val = float(temp)
+    except (TypeError, ValueError):
+        return 0.7
+    return max(0.0, min(2.0, val))
+
+
+def _latest_word_candidate(text: str) -> str:
+    tokens = re.findall(r"[A-Za-z0-9_'\-]+", text or "")
+    return tokens[-1] if tokens else "—"
+
+
+def _sse(payload: dict) -> str:
+    return f"data: {json.dumps(payload)}\n\n"
+
+
+def stream_prompt_summary(
+    user,
+    prompt: str = "",
+    topic_id=None,
+    entry_id=None,
+    temperature=0.7,
+    model: str = "openrouter/free",
+):
+    """Generator yielding SSE events with live layer/temperature/prediction telemetry."""
+    temp = _clamp_temperature(temperature)
+    clean_prompt, resolved_topic_id, resolved_entry_id = parse_mentions_from_prompt(
+        prompt, topic_id=topic_id, entry_id=entry_id
+    )
+
     wait = remaining_cooldown(user)
     if wait > 0:
-        return f"Cooldown active—please wait {wait}s before summarizing again."
+        yield _sse({
+            "type": "telemetry",
+            "layer": 0,
+            "total_layers": TOTAL_VISUAL_LAYERS,
+            "temperature": temp,
+            "predicting_word": "—",
+            "status": f"Cooldown ({wait}s)",
+        })
+        yield _sse({"type": "error", "text": f"Cooldown active—please wait {wait}s before sending another prompt."})
+        return
 
-    logs_text = fetch_user_logs_text(user, topic_id=topic_id)
+    yield _sse({
+        "type": "step",
+        "step": 1,
+        "text": "Reading your selected topic/entry and prompt...",
+    })
+    yield _sse({
+        "type": "telemetry",
+        "layer": 4,
+        "total_layers": TOTAL_VISUAL_LAYERS,
+        "temperature": temp,
+        "predicting_word": "context",
+        "status": "Fetching logs",
+    })
+
+    logs_text = fetch_user_logs_text(
+        user, topic_id=resolved_topic_id, entry_id=resolved_entry_id
+    )
     if not logs_text:
-        return "You don't have any learning log entries to summarize yet!"
+        yield _sse({
+            "type": "telemetry",
+            "layer": 0,
+            "total_layers": TOTAL_VISUAL_LAYERS,
+            "temperature": temp,
+            "predicting_word": "—",
+            "status": "No logs found",
+        })
+        yield _sse({"type": "error", "text": "No matching learning log entries found for that selection."})
+        return
 
     api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
-        return "Server configuration error: OPENROUTER_API_KEY is missing."
+        yield _sse({"type": "error", "text": "Server configuration error: OPENROUTER_API_KEY is missing."})
+        return
+
+    user_instruction = clean_prompt or "Summarize these learning logs."
+    user_message = (
+        f"User prompt: {user_instruction}\n\n"
+        f"Learning logs context:\n{logs_text}"
+    )
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -71,13 +206,148 @@ def summarize_user_logs(user, topic_id=None, model="openrouter/free") -> str:
 
     payload = {
         "model": model,
+        "temperature": temp,
+        "stream": True,
+        "messages": [
+            {"role": "system", "content": BASE_SYSTEM_PROMPT},
+            {"role": "user", "content": user_message},
+        ],
+    }
+
+    cache.set(
+        _cooldown_key(user),
+        time.monotonic() + COOLDOWN_SECONDS,
+        timeout=COOLDOWN_SECONDS + 2,
+    )
+
+    yield _sse({
+        "type": "step",
+        "step": 2,
+        "text": "Forwarding prompt across reasoning & prediction pass...",
+    })
+    yield _sse({
+        "type": "telemetry",
+        "layer": 12,
+        "total_layers": TOTAL_VISUAL_LAYERS,
+        "temperature": temp,
+        "predicting_word": "analyzing",
+        "status": "Forward pass",
+    })
+
+    chunk_count = 0
+    accumulated_content = ""
+
+    try:
+        with requests.post(
+            API_URL, headers=headers, json=payload, stream=True, timeout=45
+        ) as response:
+            if response.status_code == 429:
+                yield _sse({"type": "error", "text": "Hit the free OpenRouter rate limit—wait a minute and try again!"})
+                return
+            response.raise_for_status()
+
+            for raw_line in response.iter_lines(decode_unicode=True):
+                if not raw_line:
+                    continue
+                if not raw_line.startswith("data: "):
+                    continue
+                data_str = raw_line[6:].strip()
+                if data_str == "[DONE]":
+                    break
+
+                try:
+                    event_obj = json.loads(data_str)
+                except json.JSONDecodeError:
+                    continue
+
+                choices = event_obj.get("choices") or []
+                if not choices:
+                    continue
+                delta = choices[0].get("delta") or {}
+
+                reasoning_piece = delta.get("reasoning") or ""
+                content_piece = delta.get("content") or ""
+
+                if reasoning_piece:
+                    chunk_count += 1
+                    layer_num = min(24, 12 + (chunk_count % 13))
+                    yield _sse({
+                        "type": "telemetry",
+                        "layer": layer_num,
+                        "total_layers": TOTAL_VISUAL_LAYERS,
+                        "temperature": temp,
+                        "predicting_word": _latest_word_candidate(reasoning_piece),
+                        "status": "Reasoning",
+                    })
+                    yield _sse({"type": "thinking", "text": reasoning_piece})
+
+                if content_piece:
+                    if not accumulated_content:
+                        yield _sse({
+                            "type": "step",
+                            "step": 3,
+                            "text": "Predicting next tokens and writing response...",
+                        })
+                    chunk_count += 1
+                    accumulated_content += content_piece
+                    layer_num = 25 + ((chunk_count - 1) % 8)
+                    yield _sse({
+                        "type": "telemetry",
+                        "layer": layer_num,
+                        "total_layers": TOTAL_VISUAL_LAYERS,
+                        "temperature": temp,
+                        "predicting_word": _latest_word_candidate(content_piece),
+                        "status": "Predicting token",
+                    })
+                    yield _sse({"type": "token", "text": content_piece})
+
+        yield _sse({
+            "type": "telemetry",
+            "layer": TOTAL_VISUAL_LAYERS,
+            "total_layers": TOTAL_VISUAL_LAYERS,
+            "temperature": temp,
+            "predicting_word": "—",
+            "status": "Complete",
+        })
+        yield _sse({"type": "done"})
+
+    except TimeoutError:
+        yield _sse({"type": "error", "text": "Error: response timed out."})
+    except requests.RequestException as e:
+        yield _sse({"type": "error", "text": f"Could not reach the AI service right now: {e}"})
+
+
+def summarize_user_logs(user, topic_id=None, entry_id=None, temperature=0.7, model="openrouter/free") -> str:
+    """Non-streaming summary helper preserving compatibility with existing callers."""
+    wait = remaining_cooldown(user)
+    if wait > 0:
+        return f"Cooldown active—please wait {wait}s before summarizing again."
+
+    logs_text = fetch_user_logs_text(user, topic_id=topic_id, entry_id=entry_id)
+    if not logs_text:
+        return "You don't have any learning log entries to summarize yet!"
+
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        return "Server configuration error: OPENROUTER_API_KEY is missing."
+
+    temp = _clamp_temperature(temperature)
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://learning-log-python-crash-course.onrender.com",
+        "X-Title": "Learning Log Summarizer",
+    }
+
+    payload = {
+        "model": model,
+        "temperature": temp,
         "messages": [
             {"role": "system", "content": BASE_SYSTEM_PROMPT},
             {"role": "user", "content": f"Summarize these learning logs:\n\n{logs_text}"},
         ],
     }
 
-    # Start cooldown before calling the API so rapid double-clicks are caught right away
     cache.set(
         _cooldown_key(user),
         time.monotonic() + COOLDOWN_SECONDS,
