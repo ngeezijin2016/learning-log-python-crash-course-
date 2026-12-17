@@ -471,8 +471,7 @@
 
   const mentionsUrl = "{% url 'learning_logs:ai_mentions' %}";
   const baseStreamUrl = "{% url 'learning_logs:ai_summary_stream' %}";
-  // Wire your Django view URL here when ready (e.g., "{% url 'learning_logs:ai_save_topic' %}")
-  const saveTopicUrl = "/ai/save-topic/";
+  const saveTopicUrl = "{% url 'learning_logs:ai_save_topic' %}";
 
   let activeSource = null;
   let mentionItems = [];
@@ -521,7 +520,7 @@
 
   function renderSimpleMarkdown(md) {
     const escaped = escapeHtml(md);
-    const lines = escaped.split('\\n');
+    const lines = escaped.split('\n');
     let html = '';
     let inList = false;
 
@@ -536,11 +535,11 @@
         html += '<h4>' + line.slice(2, -2) + '</h4>';
       } else if (line.startsWith('- ') || line.startsWith('* ')) {
         if (!inList) { html += '<ul>'; inList = true; }
-        const item = line.slice(2).replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>');
+        const item = line.slice(2).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
         html += '<li>' + item + '</li>';
       } else {
         if (inList) { html += '</ul>'; inList = false; }
-        const para = line.replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>');
+        const para = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
         html += '<p>' + para + '</p>';
       }
     }
@@ -549,13 +548,13 @@
   }
 
   function suggestTopicTitle(promptLabel, rawText) {
-    const cleanedPrompt = String(promptLabel || '').replace(/@(topic|entry):\\d+\\b/gi, '').trim();
+    const cleanedPrompt = String(promptLabel || '').replace(/@(topic|entry):\d+\b/gi, '').trim();
     if (cleanedPrompt) {
       return cleanedPrompt.slice(0, 120);
     }
     const firstLine = String(rawText || '')
-      .split('\\n')
-      .map((l) => l.replace(/^[#\\-*\\s]+/, '').trim())
+      .split('\n')
+      .map((l) => l.replace(/^[#\-*\s]+/, '').trim())
       .find(Boolean);
     return (firstLine || 'AI Learning Summary').slice(0, 120);
   }
@@ -692,7 +691,7 @@
   function getActiveAtQuery() {
     const pos = inputEl.selectionStart ?? inputEl.value.length;
     const beforeCursor = inputEl.value.slice(0, pos);
-    const match = beforeCursor.match(/(?:^|\\s)@([^\\s@]*)$/);
+    const match = beforeCursor.match(/(?:^|\s)@([^\s@]*)$/);
     return match ? { query: match[1], startIndex: pos - match[1].length - 1, endIndex: pos } : null;
   }
 
@@ -880,9 +879,3 @@
 })();
 </script>
 {% endblock content %}
-'''
-
-with open("ai_summary.html", "w", encoding="utf-8") as f:
-    f.write(html_content.lstrip())
-
-print("Wrote ai_summary.html successfully. Length:", len(html_content))
