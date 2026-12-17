@@ -13,8 +13,9 @@ urlpatterns = [
     path('delete_entry_ajax/<int:entry_id>/', views.delete_entry_ajax, name='delete_entry_ajax'),
     path('delete_topic_ajax/<int:topic_id>/', views.delete_topic_ajax, name='delete_topic_ajax'),
     path('ll.settings/', views.settings, name='settings'),
+    # Inside urlpatterns in learning_logs/urls.py
     path('ai_summary/', views.ai_summary, name='ai_summary'),
     path('ai_summary/stream/', views.ai_summary_stream, name='ai_summary_stream'),
-    path('ai_summary/mentions/', views.ai_mentions, name='ai_mentions'),
-    path('ai_summary/save-topic/', views.ai_save_topic, name='ai_save_topic'),
+    path("ai_summary/mentions/", views.ai_mentions, name="ai_mentions"),
+    path("ai_summary/save-topic/", views.ai_save_topic, name="ai_save_topic"),
 ]
