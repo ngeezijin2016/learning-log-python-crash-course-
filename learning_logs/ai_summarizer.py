@@ -2,7 +2,8 @@ import json
 import os
 import re
 import time
-import requests
+import sys
+import requests #type:ignore
 from django.core.cache import cache
 from .models import Topic, Entry
 
@@ -336,3 +337,39 @@ def stream_prompt_summary(
         yield _sse({"type": "error", "text": "Error: response timed out."})
     except requests.RequestException as e:
         yield _sse({"type": "error", "text": f"Could not reach the AI service right now: {e}"})
+
+def save_topic_from_ai(user, title: str, initial_entry_text: str = "") -> Topic:
+    """Creates a new Topic owned by `user` (and an optional initial Entry)."""
+    cleaned_title = " ".join((title or "").split()).strip()
+    if not cleaned_title:
+        raise ValueError("Topic title cannot be empty.")
+    if len(cleaned_title) > 200:
+        cleaned_title = cleaned_title[:200].rstrip()
+
+    topic = Topic.objects.create(owner=user, text=cleaned_title)
+
+    cleaned_entry = (initial_entry_text or "").strip()
+    if cleaned_entry:
+        Entry.objects.create(topic=topic, text=cleaned_entry)
+
+    return topic
+
+
+def save_entry_from_ai(user, topic_id: int, entry_text: str, create_topic_if_missing: str = "") -> Entry:
+    """Saves AI output as an Entry under a topic owned by `user`."""
+    cleaned_text = (entry_text or "").strip()
+    if not cleaned_text:
+        raise ValueError("Entry text cannot be empty.")
+
+    topic = Topic.objects.filter(id=topic_id, owner=user).first()
+    if not topic:
+        fallback_title = " ".join((create_topic_if_missing or "").split()).strip()
+        if not fallback_title:
+            raise Topic.DoesNotExist("Matching topic not found for this user.")
+        topic = Topic.objects.create(owner=user, text=fallback_title[:200].rstrip())
+
+    return Entry.objects.create(topic=topic, text=cleaned_text)
+
+def emergency_stop():
+    sys.exit()
+    return "Emergency stop active."

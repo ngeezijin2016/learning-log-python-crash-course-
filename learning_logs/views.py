@@ -2,10 +2,14 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.views.decorators.http import require_POST
-from .ai_summarizer import get_mention_candidates, stream_prompt_summary
 
 from django.views.decorators.http import require_POST
-from .ai_summarizer import MAX_SESSION_MESSAGES, get_mention_candidates, stream_prompt_summary
+from .ai_summarizer import (
+    MAX_SESSION_MESSAGES,
+    get_mention_candidates,
+    save_topic_from_ai,
+    stream_prompt_summary,
+)
 from .models import Topic, Entry
 from .forms import TopicForm, EntryForm
 
@@ -178,3 +182,29 @@ def ai_summary_stream(request):
     response["Cache-Control"] = "no-cache"
     response["X-Accel-Buffering"] = "no"
     return response
+
+@login_required
+@require_POST
+def ai_save_topic(request):
+    """Create a new Topic (and optional initial Entry) from a finished AI turn."""
+    try:
+        data = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"error": "Invalid JSON payload."}, status=400)
+
+    title = data.get("title", "")
+    initial_entry_text = data.get("initial_entry_text", "")
+
+    try:
+        topic = save_topic_from_ai(
+            user=request.user,
+            title=title,
+            initial_entry_text=initial_entry_text,
+        )
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+    return JsonResponse({
+        "id": topic.id,
+        "topic_text": topic.text,
+    }, status=201)

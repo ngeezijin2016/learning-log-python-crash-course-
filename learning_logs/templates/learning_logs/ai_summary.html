@@ -1,4 +1,4 @@
-{% extends "learning_logs/base.html" %}
+html_content = '''{% extends "learning_logs/base.html" %}
 {% load static %}
 
 {% block content %}
@@ -145,6 +145,53 @@
     margin-bottom: 5px;
   }
   .ai-error {
+    color: #dc2626;
+    font-weight: 500;
+  }
+
+  /* Save-as-Topic bar on completed turn cards */
+  .ai-turn-actions {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(128, 128, 128, 0.18);
+  }
+  .ai-save-topic-btn {
+    border: 1px solid rgba(37, 99, 235, 0.4);
+    background: rgba(37, 99, 235, 0.12);
+    color: #2563eb;
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  body.dark-mode .ai-save-topic-btn,
+  [data-theme="dark"] .ai-save-topic-btn {
+    color: #93c5fd;
+    border-color: rgba(147, 197, 253, 0.35);
+    background: rgba(59, 130, 246, 0.16);
+  }
+  .ai-save-topic-btn:hover:not(:disabled) {
+    background: rgba(37, 99, 235, 0.22);
+  }
+  .ai-save-topic-btn:disabled {
+    opacity: 0.65;
+    cursor: default;
+  }
+  .ai-save-status {
+    font-size: 0.82rem;
+    opacity: 0.88;
+  }
+  .ai-save-status.ok {
+    color: #16a34a;
+    font-weight: 600;
+  }
+  .ai-save-status.err {
     color: #dc2626;
     font-weight: 500;
   }
@@ -424,11 +471,24 @@
 
   const mentionsUrl = "{% url 'learning_logs:ai_mentions' %}";
   const baseStreamUrl = "{% url 'learning_logs:ai_summary_stream' %}";
+  // Wire your Django view URL here when ready (e.g., "{% url 'learning_logs:ai_save_topic' %}")
+  const saveTopicUrl = "/ai/save-topic/";
 
   let activeSource = null;
   let mentionItems = [];
   let selectedIndex = 0;
   let turnCounter = 0;
+
+  function getCookie(name) {
+    const cookieStr = document.cookie || '';
+    for (const part of cookieStr.split(';')) {
+      const trimmed = part.trim();
+      if (trimmed.startsWith(name + '=')) {
+        return decodeURIComponent(trimmed.slice(name.length + 1));
+      }
+    }
+    return '';
+  }
 
   function escapeHtml(str) {
     return String(str || '')
@@ -461,7 +521,7 @@
 
   function renderSimpleMarkdown(md) {
     const escaped = escapeHtml(md);
-    const lines = escaped.split('\n');
+    const lines = escaped.split('\\n');
     let html = '';
     let inList = false;
 
@@ -476,16 +536,28 @@
         html += '<h4>' + line.slice(2, -2) + '</h4>';
       } else if (line.startsWith('- ') || line.startsWith('* ')) {
         if (!inList) { html += '<ul>'; inList = true; }
-        const item = line.slice(2).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        const item = line.slice(2).replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>');
         html += '<li>' + item + '</li>';
       } else {
         if (inList) { html += '</ul>'; inList = false; }
-        const para = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        const para = line.replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>');
         html += '<p>' + para + '</p>';
       }
     }
     if (inList) html += '</ul>';
     return html;
+  }
+
+  function suggestTopicTitle(promptLabel, rawText) {
+    const cleanedPrompt = String(promptLabel || '').replace(/@(topic|entry):\\d+\\b/gi, '').trim();
+    if (cleanedPrompt) {
+      return cleanedPrompt.slice(0, 120);
+    }
+    const firstLine = String(rawText || '')
+      .split('\\n')
+      .map((l) => l.replace(/^[#\\-*\\s]+/, '').trim())
+      .find(Boolean);
+    return (firstLine || 'AI Learning Summary').slice(0, 120);
   }
 
   function createTurnCard(promptLabel) {
@@ -516,9 +588,69 @@
         <div class="ai-thinking-content"></div>
       </details>
       <div class="ai-output"></div>
+      <div class="ai-turn-actions">
+        <button type="button" class="ai-save-topic-btn">Save as Topic</button>
+        <span class="ai-save-status" aria-live="polite"></span>
+      </div>
     `;
-    // Append at the bottom so earlier responses remain above
     conversationEl.appendChild(card);
+
+    const actionsEl = card.querySelector('.ai-turn-actions');
+    const saveBtnEl = card.querySelector('.ai-save-topic-btn');
+    const saveStatusEl = card.querySelector('.ai-save-status');
+
+    let latestRawText = '';
+
+    saveBtnEl.addEventListener('click', async function () {
+      const contentToSave = (latestRawText || '').trim();
+      if (!contentToSave) {
+        saveStatusEl.textContent = 'Nothing to save yet.';
+        saveStatusEl.className = 'ai-save-status err';
+        return;
+      }
+
+      const defaultTitle = suggestTopicTitle(promptLabel, contentToSave);
+      const titleInput = window.prompt('Topic title:', defaultTitle);
+      if (titleInput === null) return;
+
+      const finalTitle = titleInput.trim();
+      if (!finalTitle) {
+        saveStatusEl.textContent = 'Topic title cannot be empty.';
+        saveStatusEl.className = 'ai-save-status err';
+        return;
+      }
+
+      saveBtnEl.disabled = true;
+      saveStatusEl.textContent = 'Saving topic...';
+      saveStatusEl.className = 'ai-save-status';
+
+      try {
+        const resp = await fetch(saveTopicUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: JSON.stringify({
+            title: finalTitle,
+            initial_entry_text: contentToSave,
+          }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || data.error) {
+          throw new Error(data.error || `Request failed (${resp.status})`);
+        }
+        saveBtnEl.textContent = 'Saved as Topic';
+        saveStatusEl.textContent = data.topic_text
+          ? `Saved "${data.topic_text}"`
+          : `Saved "${finalTitle}"`;
+        saveStatusEl.className = 'ai-save-status ok';
+      } catch (err) {
+        saveBtnEl.disabled = false;
+        saveStatusEl.textContent = err.message || 'Could not save topic.';
+        saveStatusEl.className = 'ai-save-status err';
+      }
+    });
 
     return {
       card,
@@ -526,6 +658,14 @@
       thinkingBox: card.querySelector('.ai-thinking-box'),
       thinkingText: card.querySelector('.ai-thinking-content'),
       thinkingLabel: card.querySelector('.ai-thinking-label'),
+      setRawText(text) {
+        latestRawText = text;
+      },
+      showSaveAction() {
+        if ((latestRawText || '').trim()) {
+          actionsEl.style.display = 'flex';
+        }
+      },
       setStep(activeNum, customText) {
         card.querySelectorAll('.ai-step').forEach((el) => {
           const num = Number(el.getAttribute('data-step'));
@@ -552,7 +692,7 @@
   function getActiveAtQuery() {
     const pos = inputEl.selectionStart ?? inputEl.value.length;
     const beforeCursor = inputEl.value.slice(0, pos);
-    const match = beforeCursor.match(/(?:^|\s)@([^\s@]*)$/);
+    const match = beforeCursor.match(/(?:^|\\s)@([^\\s@]*)$/);
     return match ? { query: match[1], startIndex: pos - match[1].length - 1, endIndex: pos } : null;
   }
 
@@ -658,9 +798,11 @@
         turn.thinkingText.scrollTop = turn.thinkingText.scrollHeight;
       } else if (data.type === 'token') {
         rawSummary += data.text;
+        turn.setRawText(rawSummary);
         turn.outputEl.innerHTML = renderSimpleMarkdown(rawSummary);
       } else if (data.type === 'done') {
         turn.finishSteps();
+        turn.showSaveAction();
         if (rawThinking) {
           turn.thinkingLabel.textContent = 'AI Thinking Process (Complete)';
           turn.thinkingBox.removeAttribute('open');
@@ -684,6 +826,9 @@
     evtSource.onerror = function () {
       if (!rawSummary) {
         turn.outputEl.innerHTML = '<p class="ai-error">Stream interrupted. Please try sending again.</p>';
+      } else {
+        turn.setRawText(rawSummary);
+        turn.showSaveAction();
       }
       updateTelemetry({ status: 'Interrupted', predictingWord: '—' });
       sendBtnEl.disabled = false;
@@ -735,3 +880,9 @@
 })();
 </script>
 {% endblock content %}
+'''
+
+with open("ai_summary.html", "w", encoding="utf-8") as f:
+    f.write(html_content.lstrip())
+
+print("Wrote ai_summary.html successfully. Length:", len(html_content))
