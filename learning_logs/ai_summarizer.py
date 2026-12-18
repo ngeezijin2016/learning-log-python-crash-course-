@@ -38,33 +38,33 @@ def get_mention_candidates(user, query: str = "") -> list[dict]:
     topics = Topic.objects.filter(owner=user).order_by("-date_added")[:25]
     for topic in topics:
         topic_label = f"Topic: {topic.text}"
-        if not q or q in topic_label.lower() or q in str(topic.id):
+        if not q or q in topic_label.lower() or q in str(topic.id): #type:ignore
             items.append({
                 "kind": "topic",
-                "id": topic.id,
+                "id": topic.id, #type:ignore
                 "label": topic_label,
-                "subtitle": f"Topic #{topic.id}",
-                "insert": f"@topic:{topic.id} ",
+                "subtitle": f"Topic #{topic.id}", #type:ignore
+                "insert": f"@topic:{topic.id} ", #type:ignore
             })
 
         entries = Entry.objects.filter(topic=topic).order_by("-date_added")[:15]
         for entry in entries:
             snippet = " ".join(entry.text.split())
             short_text = snippet if len(snippet) <= 52 else snippet[:49] + "..."
-            entry_label = f"Entry #{entry.id}: {short_text}"
+            entry_label = f"Entry #{entry.id}: {short_text}" #type:ignore
             if (
                 not q
                 or q in entry_label.lower()
                 or q in topic.text.lower()
-                or q in f"entry #{entry.id}"
+                or q in f"entry #{entry.id}" #type:ignore
             ):
                 items.append({
                     "kind": "entry",
-                    "id": entry.id,
-                    "topic_id": topic.id,
+                    "id": entry.id, #type:ignore
+                    "topic_id": topic.id, #type:ignore
                     "label": entry_label,
-                    "subtitle": f"{topic.text} • {entry.date_added.strftime('%Y-%m-%d')}",
-                    "insert": f"@entry:{entry.id} ",
+                    "subtitle": f"{topic.text} • {entry.date_added.strftime('%Y-%m-%d')}", #type:ignore
+                    "insert": f"@entry:{entry.id} ",#type:ignore
                 })
 
     return items[:20]
@@ -91,7 +91,7 @@ def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
         if not entry:
             return ""
         date_str = entry.date_added.strftime("%Y-%m-%d")
-        return f"=== Topic: {entry.topic.text} ===\n[Entry #{entry.id} | {date_str}] {entry.text}"
+        return f"=== Topic: {entry.topic.text} ===\n[Entry #{entry.id} | {date_str}] {entry.text}" #type:ignore
 
     topics = Topic.objects.filter(owner=user)
     if topic_id:
@@ -108,7 +108,7 @@ def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
             lines.append("(No entries yet)")
         for entry in entries:
             date_str = entry.date_added.strftime("%Y-%m-%d")
-            lines.append(f"[Entry #{entry.id} | {date_str}] {entry.text}")
+            lines.append(f"[Entry #{entry.id} | {date_str}] {entry.text}") #type:ignore
 
     return "\n".join(lines)
 
