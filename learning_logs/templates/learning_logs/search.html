@@ -1,0 +1,68 @@
+{% extends "learning_logs/base.html" %}
+
+{% block content %}
+  <section style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 24px;">
+    <h1 style="margin-top: 0; font-size: 22px;">Search</h1>
+
+    <form method="get" action="{% url 'learning_logs:search' %}" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;">
+      <input
+        type="search"
+        name="q"
+        value="{{ query }}"
+        placeholder="Search topics or entries..."
+        autofocus
+        style="flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--input-bg); color: var(--text-primary);"
+      >
+      <select
+        name="mode"
+        style="padding: 9px 12px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--input-bg); color: var(--text-primary);"
+      >
+        <option value="all" {% if mode == "all" %}selected{% endif %}>All</option>
+        <option value="topics" {% if mode == "topics" %}selected{% endif %}>Topics</option>
+        <option value="entries" {% if mode == "entries" %}selected{% endif %}>Entries</option>
+      </select>
+      <button type="submit" class="user-pill user-pill-primary">Search</button>
+    </form>
+
+    {% if query %}
+      {% if mode == "all" or mode == "topics" %}
+        <h2 style="font-size: 16px;">Topics ({{ topics|length }})</h2>
+        <ul style="padding-left: 18px; margin-bottom: 20px;">
+          {% for topic in topics %}
+            <li style="margin-bottom: 6px;">
+              <a href="{% url 'learning_logs:topic' topic.id %}" style="color: var(--accent-color); font-weight: 600;">
+                {{ topic.text }}
+              </a>
+              <span style="color: var(--text-secondary); font-size: 12px;">
+                — {{ topic.date_added|date:"Y-m-d H:i" }}
+              </span>
+            </li>
+          {% empty %}
+            <li style="color: var(--text-secondary);">No matching topics.</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      {% if mode == "all" or mode == "entries" %}
+        <h2 style="font-size: 16px;">Entries ({{ entries|length }})</h2>
+        <ul style="padding-left: 18px; margin-bottom: 0;">
+          {% for entry in entries %}
+            <li style="margin-bottom: 10px;">
+              <a href="{% url 'learning_logs:topic' entry.topic.id %}" style="color: var(--accent-color); font-weight: 600;">
+                {{ entry.topic.text }}
+              </a>
+              <span style="color: var(--text-secondary); font-size: 12px;">
+                ({{ entry.date_added|date:"Y-m-d H:i" }})
+              </span>
+              <div style="margin-top: 2px;">{{ entry.text|linebreaksbr }}</div>
+            </li>
+          {% empty %}
+            <li style="color: var(--text-secondary);">No matching entries.</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% else %}
+      <p style="color: var(--text-secondary); margin-bottom: 0;">Type a keyword above to search your topics and entries.</p>
+    {% endif %}
+  </section>
+{% endblock content %}

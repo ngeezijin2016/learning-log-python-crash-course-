@@ -49,6 +49,9 @@
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
       border-bottom: 1px solid var(--card-border);
+      position: sticky;
+      top: 0;
+      z-index: 500;
     }
 
     .nav-links {
@@ -62,6 +65,33 @@
       text-decoration: none;
       font-weight: 600;
       font-size: 14px;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      color: var(--text-primary);
+      text-decoration: none;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .nav-icon-btn:hover {
+      background: rgba(128, 128, 128, 0.15);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
     }
 
     /* Auth Navigation Container */
@@ -119,25 +149,6 @@
       justify-content: center;
       font-size: 11px;
       font-weight: bold;
-    }
-
-    /* Toggle Button Styling */
-    .theme-toggle-btn {
-      background: transparent;
-      border: 1px solid var(--card-border);
-      color: var(--text-primary);
-      padding: 6px 12px;
-      border-radius: 20px;
-      cursor: pointer;
-      font-size: 13px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s ease;
-    }
-
-    .theme-toggle-btn:hover {
-      background: rgba(128, 128, 128, 0.15);
     }
 
     /* Fluent Dropdown Menu */
@@ -203,38 +214,49 @@
     <div class="nav-links">
       <a href="{% url 'learning_logs:index' %}">Home</a>
       <a href="{% url 'learning_logs:topics' %}">Topics</a>
-      <button id="theme-toggle" class="theme-toggle-btn" type="button" onclick="toggleTheme()">
-        <span id="theme-icon">🌙</span> <span id="theme-text">Dark Mode</span>
-      </button>
+      <a href="{% url 'learning_logs:search' %}"
+         class="nav-icon-btn"
+         aria-label="Search"
+         title="Search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20l-3.5-3.5"></path>
+        </svg>
+      </a>
     </div>
-    <button id="ai-chat" class="theme-toggle-btn ai-chat-btn" type="button"
-  style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;"
-  onclick="window.location.href='{% url 'learning_logs:ai_summary' %}'">
-  <img src="{% static 'images/ai-summarizer-icon.png' %}" alt="Summarize icon" style="width: 20px; height: 20px; object-fit: contain; border-radius: 4px;">
-  <span>Summarize My Logs</span>
-</button>
 
-    <div class="auth-container">
-      {% if user.is_authenticated %}
-        <div class="user-pill-container">
-          <button class="user-pill" onclick="toggleDropdown()">
-            <span class="avatar-icon">{{ user.username|slice:":1"|upper }}</span>
-            <span>{{ user.username }}</span>
-            <span style="font-size: 10px; color: var(--text-secondary);">▼</span>
-          </button>
+    <div class="nav-right">
+      <div class="auth-container">
+        {% if user.is_authenticated %}
+          <div class="user-pill-container">
+            <button type="button" class="user-pill" onclick="toggleDropdown()">
+              <span class="avatar-icon">{{ user.username|slice:":1"|upper }}</span>
+              <span>{{ user.username }}</span>
+              <span style="font-size: 10px; color: var(--text-secondary);">▼</span>
+            </button>
 
-          <div id="userMenu" class="fluent-dropdown">
-            <a href="{% url 'learning_logs:settings' %}" class="dropdown-link">Settings</a>
-            <form method="post" action="{% url 'accounts:logout' %}">
-              {% csrf_token %}
-              <button type="submit" class="dropdown-btn dropdown-btn-danger">Sign out</button>
-            </form>
+            <div id="userMenu" class="fluent-dropdown">
+              <a href="{% url 'learning_logs:settings' %}" class="dropdown-link">Settings</a>
+              <form method="post" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="dropdown-btn dropdown-btn-danger">Sign out</button>
+              </form>
+            </div>
           </div>
-        </div>
-      {% else %}
-        <a href="{% url 'accounts:login' %}" class="user-pill">Log in</a>
-        <a href="{% url 'accounts:register' %}" class="user-pill user-pill-primary">Register</a>
-      {% endif %}
+        {% else %}
+          <a href="{% url 'accounts:login' %}" class="user-pill">Log in</a>
+          <a href="{% url 'accounts:register' %}" class="user-pill user-pill-primary">Register</a>
+        {% endif %}
+      </div>
+
+      <a href="{% url 'learning_logs:ai_summary' %}"
+         class="nav-icon-btn ai-chat-btn"
+         aria-label="AI Summary"
+         title="AI Summary">
+        <img src="{% static 'images/ai-summarizer-icon.png' %}"
+             alt="AI Summary"
+             style="width: 18px; height: 18px; object-fit: contain; border-radius: 4px;">
+      </a>
     </div>
   </nav>
 
@@ -266,7 +288,7 @@
       }
       localStorage.setItem('fluent-theme', theme);
       updateToggleUI(isDark);
-      
+
       // Sync checkbox in settings page if present
       const settingsCheckbox = document.getElementById('settings-theme-toggle');
       if (settingsCheckbox) settingsCheckbox.checked = isDark;

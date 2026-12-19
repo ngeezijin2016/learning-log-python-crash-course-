@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.views.decorators.http import require_POST
+from django.db.models import Q
 
 from django.views.decorators.http import require_POST
 from .ai_summarizer import (
@@ -208,3 +209,36 @@ def ai_save_topic(request):
         "id": topic.id,
         "topic_text": topic.text,
     }, status=201)
+
+@login_required
+def search(request):
+    """Search topics and entries belonging to the current user."""
+    query = request.GET.get('q', '').strip()
+    mode = request.GET.get('mode', 'all').strip().lower()
+    if mode not in {'all', 'topics', 'entries'}:
+        mode = 'all'
+
+    topics_qs = Topic.objects.none()
+    entries_qs = Entry.objects.none()
+
+    if query:
+        if mode in {'all', 'topics'}:
+            topics_qs = (
+                Topic.objects.filter(owner=request.user, text__icontains=query)
+                .order_by('-date_added')
+            )
+        if mode in {'all', 'entries'}:
+            entries_qs = (
+                Entry.objects.select_related('topic')
+                .filter(topic__owner=request.user)
+                .filter(Q(text__icontains=query) | Q(topic__text__icontains=query))
+                .order_by('-date_added')
+            )
+
+    context = {
+        'query': query,
+        'mode': mode,
+        'topics': topics_qs,
+        'entries': entries_qs,
+    }
+    return render(request, 'learning_logs/search.html', context)
