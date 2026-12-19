@@ -18,6 +18,7 @@ def ask_openrouter_for_pip_cmd(error_text: str) -> str | None:
     api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
     if not api_key:
         print("⚠️ No OPENROUTER_API_KEY found; skipping AI command fallback.")
+        print("[Tip] Add an Powershell terminal variable OPENROUTER_API_KEY and rerun setup utility")
         return None
 
     payload = {
