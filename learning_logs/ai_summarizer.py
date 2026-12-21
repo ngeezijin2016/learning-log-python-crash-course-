@@ -370,6 +370,6 @@ def save_entry_from_ai(user, topic_id: int, entry_text: str, create_topic_if_mis
 
     return Entry.objects.create(topic=topic, text=cleaned_text)
 
-def emergency_stop():
-    sys.exit()
-    return "Emergency stop active."
+# def emergency_stop():
+#     sys.exit()
+#     return "Emergency stop active."
