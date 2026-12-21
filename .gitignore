@@ -50,6 +50,7 @@ media/
 .env.*
 !.env.example
 *.pem
+DEPLOY.txt
 
 # IDE / editor
 .idea/
