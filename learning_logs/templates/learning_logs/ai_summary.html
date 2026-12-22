@@ -341,11 +341,13 @@
   }
   .ai-prompt-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
   .ai-prompt-input {
-    flex: 1;
+    flex: 1 1 240px;
+    min-width: 180px;
     border: 1px solid rgba(128, 128, 128, 0.28);
     border-radius: 12px;
     padding: 9px 12px;
@@ -356,6 +358,28 @@
   }
   .ai-prompt-input:focus {
     border-color: #2563eb;
+  }
+  .ai-mode-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8rem;
+    padding: 0 2px;
+  }
+  .ai-mode-select {
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 0.84rem;
+    background: rgba(255, 255, 255, 0.9);
+    color: #0f172a;
+    cursor: pointer;
+  }
+  body.dark-mode .ai-mode-select,
+  [data-theme="dark"] .ai-mode-select {
+    background: #1e222b;
+    color: #f8fafc;
+    border-color: rgba(255, 255, 255, 0.2);
   }
   .ai-temp-control {
     display: inline-flex;
@@ -413,6 +437,10 @@
       <span class="ai-telemetry-val" id="telemetry-layer">0 / 32</span>
     </span>
     <span class="ai-telemetry-item">
+      <span class="ai-telemetry-label">Mode</span>
+      <span class="ai-telemetry-val" id="telemetry-mode">Auto</span>
+    </span>
+    <span class="ai-telemetry-item">
       <span class="ai-telemetry-label">Temp</span>
       <span class="ai-telemetry-val" id="telemetry-temp">0.7</span>
     </span>
@@ -436,6 +464,14 @@
         placeholder="Ask AI or type @ to pick a topic or entry..."
         aria-label="AI Prompt"
       />
+      <label class="ai-mode-control" title="Choose Auto, Normal, or Study mode">
+        <span>Mode</span>
+        <select id="ai-mode-select" class="ai-mode-select" aria-label="AI Mode">
+          <option value="auto" selected>Auto</option>
+          <option value="normal">Normal</option>
+          <option value="study">Study</option>
+        </select>
+      </label>
       <label class="ai-temp-control" title="Sampling temperature (0.0 to 2.0)">
         <span>T</span>
         <input
@@ -459,12 +495,14 @@
   const pillTextEl = document.getElementById('ai-pill-text');
 
   const layerEl = document.getElementById('telemetry-layer');
+  const modeTelemetryEl = document.getElementById('telemetry-mode');
   const tempEl = document.getElementById('telemetry-temp');
   const wordEl = document.getElementById('telemetry-word');
   const statusEl = document.getElementById('telemetry-status');
 
   const formEl = document.getElementById('ai-prompt-form');
   const inputEl = document.getElementById('ai-prompt-input');
+  const modeSelectEl = document.getElementById('ai-mode-select');
   const tempInputEl = document.getElementById('ai-temp-input');
   const sendBtnEl = document.getElementById('ai-send-btn');
   const popupEl = document.getElementById('ai-mention-popup');
@@ -477,6 +515,12 @@
   let mentionItems = [];
   let selectedIndex = 0;
   let turnCounter = 0;
+
+  function formatModeLabel(mode) {
+    if (mode === 'study') return 'Study';
+    if (mode === 'normal') return 'Normal';
+    return 'Auto';
+  }
 
   function getCookie(name) {
     const cookieStr = document.cookie || '';
@@ -497,15 +541,19 @@
       .replace(/"/g, '&quot;');
   }
 
-  function updatePromptPill(promptText) {
-    pillTextEl.textContent = promptText && promptText.trim()
+  function updatePromptPill(promptText, mode = 'auto') {
+    const baseText = promptText && promptText.trim()
       ? promptText.trim()
       : 'Summarize learning logs';
+    pillTextEl.textContent = `${baseText} · ${formatModeLabel(mode)}`;
   }
 
-  function updateTelemetry({ layer, totalLayers = 32, temperature, predictingWord, status }) {
+  function updateTelemetry({ layer, totalLayers = 32, mode, temperature, predictingWord, status }) {
     if (typeof layer === 'number') {
       layerEl.textContent = `${layer} / ${totalLayers}`;
+    }
+    if (mode) {
+      modeTelemetryEl.textContent = formatModeLabel(mode);
     }
     if (temperature !== undefined && temperature !== null) {
       tempEl.textContent = Number(temperature).toFixed(1);
@@ -559,14 +607,14 @@
     return (firstLine || 'AI Learning Summary').slice(0, 120);
   }
 
-  function createTurnCard(promptLabel) {
+  function createTurnCard(promptLabel, mode = 'auto') {
     turnCounter += 1;
     const card = document.createElement('section');
     card.className = 'ai-card ai-turn';
     card.innerHTML = `
       <div class="ai-turn-header">
         <span>${escapeHtml(promptLabel || 'Summarize learning logs')}</span>
-        <span class="ai-turn-badge">Turn #${turnCounter}</span>
+        <span class="ai-turn-badge">Turn #${turnCounter} · ${escapeHtml(formatModeLabel(mode))}</span>
       </div>
       <div class="ai-steps">
         <div class="ai-step active" data-step="1">
@@ -750,20 +798,21 @@
     }
   }
 
-  function startStream({ prompt = '', temperature = 0.7 } = {}) {
+  function startStream({ prompt = '', mode = 'auto', temperature = 0.7 } = {}) {
     if (activeSource) {
       activeSource.close();
       activeSource = null;
     }
 
-    updatePromptPill(prompt);
-    const turn = createTurnCard(prompt);
+    updatePromptPill(prompt, mode);
+    const turn = createTurnCard(prompt, mode);
     let rawSummary = '';
     let rawThinking = '';
 
     updateTelemetry({
       layer: 1,
       totalLayers: 32,
+      mode,
       temperature,
       predictingWord: '—',
       status: 'Connecting',
@@ -772,6 +821,7 @@
 
     const params = new URLSearchParams({
       prompt,
+      mode,
       temperature: String(temperature),
     });
     const evtSource = new EventSource(`${baseStreamUrl}?${params.toString()}`);
@@ -784,6 +834,7 @@
         updateTelemetry({
           layer: data.layer,
           totalLayers: data.total_layers || 32,
+          mode,
           temperature: data.temperature,
           predictingWord: data.predicting_word,
           status: data.status,
@@ -812,6 +863,7 @@
       } else if (data.type === 'error') {
         turn.outputEl.innerHTML = '<p class="ai-error">' + escapeHtml(data.text) + '</p>';
         updateTelemetry({
+          mode,
           temperature,
           predictingWord: '—',
           status: 'Error',
@@ -829,12 +881,16 @@
         turn.setRawText(rawSummary);
         turn.showSaveAction();
       }
-      updateTelemetry({ status: 'Interrupted', predictingWord: '—' });
+      updateTelemetry({ mode, status: 'Interrupted', predictingWord: '—' });
       sendBtnEl.disabled = false;
       evtSource.close();
       activeSource = null;
     };
   }
+
+  modeSelectEl.addEventListener('change', function () {
+    updateTelemetry({ mode: modeSelectEl.value });
+  });
 
   inputEl.addEventListener('input', refreshMentionPopup);
   inputEl.addEventListener('click', refreshMentionPopup);
@@ -867,15 +923,20 @@
   formEl.addEventListener('submit', function (e) {
     e.preventDefault();
     const promptVal = inputEl.value.trim();
+    const modeVal = modeSelectEl.value || 'auto';
     const tempVal = Math.max(0, Math.min(2, parseFloat(tempInputEl.value) || 0.7));
     tempInputEl.value = tempVal.toFixed(1);
     hideMentionPopup();
-    startStream({ prompt: promptVal, temperature: tempVal });
+    startStream({ prompt: promptVal, mode: modeVal, temperature: tempVal });
     inputEl.value = '';
   });
 
   // Initial load summary
-  startStream({ prompt: '', temperature: parseFloat(tempInputEl.value) || 0.7 });
+  startStream({
+    prompt: '',
+    mode: modeSelectEl.value || 'auto',
+    temperature: parseFloat(tempInputEl.value) || 0.7,
+  });
 })();
 </script>
 {% endblock content %}

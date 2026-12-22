@@ -2,8 +2,7 @@ import json
 import os
 import re
 import time
-import sys
-import requests #type:ignore
+import requests  # type: ignore
 from django.core.cache import cache
 from .models import Topic, Entry
 
@@ -11,12 +10,55 @@ API_URL = "https://openrouter.ai/api/v1/chat/completions"
 COOLDOWN_SECONDS = 10
 TOTAL_VISUAL_LAYERS = 32
 MAX_SESSION_MESSAGES = 12
+VALID_MODES = ("auto", "normal", "study")
 
 BASE_SYSTEM_PROMPT = """You are a Learning Log Assistant AI (v1.0 BETA) running on Learning Logs.
 Use the user's learning logs context and earlier messages in this session to answer their prompt directly, accurately, and naturally.
 - If the user asks a specific question or gives a custom instruction, answer that prompt directly using relevant evidence from their logs and conversation history rather than forcing a generic log summary.
 - Only use the structured summary format (1. Key topics covered, 2. Main takeaways and progress, 3. Suggested next study steps) when the user asks to summarize or overview their logs.
 - Keep responses clear, concise, direct, and with no sugarcoating."""
+
+STUDY_MODE_SYSTEM_PROMPT = """The user is now in Study mode, give the user
+Guidance, not direct answers, and encourage or force the user to think
+logically and independently without sugarcoating the user's mistakes
+and encourage the user to identify mistakes independently."""
+
+_STUDY_CUE_RE = re.compile(
+    r"\b("
+    r"quiz|test me|flashcard|practice|drill|challenge|"
+    r"hint|nudge|guide me|walk me through|"
+    r"why did|why is|what am i missing|spot the mistake|debug|stuck|help me figure out"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def normalize_mode(mode: str | None) -> str:
+    """Normalizes UI mode values into 'auto', 'normal', or 'study'."""
+    cleaned = (mode or "auto").strip().lower()
+    return cleaned if cleaned in VALID_MODES else "auto"
+
+
+def resolve_study_mode(mode: str | None, prompt: str = "") -> tuple[bool, str]:
+    """Returns (use_study_mode, resolved_mode_label) for 'auto', 'normal', or 'study'."""
+    normalized = normalize_mode(mode)
+    if normalized == "study":
+        return True, "study"
+    if normalized == "normal":
+        return False, "normal"
+
+    # Auto mode: use Study mode for active-recall/debugging prompts, Normal otherwise.
+    text = (prompt or "").strip()
+    if text and _STUDY_CUE_RE.search(text):
+        return True, "study"
+    return False, "normal"
+
+
+def build_system_prompt(*, study_mode: bool = False) -> str:
+    """Combines the base prompt with Study Mode guidance when enabled."""
+    if study_mode:
+        return f"{BASE_SYSTEM_PROMPT}\n\n{STUDY_MODE_SYSTEM_PROMPT}"
+    return BASE_SYSTEM_PROMPT
 
 
 def _cooldown_key(user) -> str:
@@ -35,36 +77,40 @@ def get_mention_candidates(user, query: str = "") -> list[dict]:
     q = (query or "").strip().lower()
     items = []
 
-    topics = Topic.objects.filter(owner=user).order_by("-date_added")[:25]
+    topics = list(
+        Topic.objects.filter(owner=user)
+        .prefetch_related("entry_set")
+        .order_by("-date_added")[:25]
+    )
     for topic in topics:
         topic_label = f"Topic: {topic.text}"
-        if not q or q in topic_label.lower() or q in str(topic.id): #type:ignore
+        if not q or q in topic_label.lower() or q in str(topic.id):  # type: ignore
             items.append({
                 "kind": "topic",
-                "id": topic.id, #type:ignore
+                "id": topic.id,  # type: ignore
                 "label": topic_label,
-                "subtitle": f"Topic #{topic.id}", #type:ignore
-                "insert": f"@topic:{topic.id} ", #type:ignore
+                "subtitle": f"Topic #{topic.id}",  # type: ignore
+                "insert": f"@topic:{topic.id} ",  # type: ignore
             })
 
-        entries = Entry.objects.filter(topic=topic).order_by("-date_added")[:15]
+        entries = sorted(topic.entry_set.all(), key=lambda e: e.date_added, reverse=True)[:15]
         for entry in entries:
             snippet = " ".join(entry.text.split())
             short_text = snippet if len(snippet) <= 52 else snippet[:49] + "..."
-            entry_label = f"Entry #{entry.id}: {short_text}" #type:ignore
+            entry_label = f"Entry #{entry.id}: {short_text}"  # type: ignore
             if (
                 not q
                 or q in entry_label.lower()
                 or q in topic.text.lower()
-                or q in f"entry #{entry.id}" #type:ignore
+                or q in f"entry #{entry.id}"  # type: ignore
             ):
                 items.append({
                     "kind": "entry",
-                    "id": entry.id, #type:ignore
-                    "topic_id": topic.id, #type:ignore
+                    "id": entry.id,  # type: ignore
+                    "topic_id": topic.id,  # type: ignore
                     "label": entry_label,
-                    "subtitle": f"{topic.text} • {entry.date_added.strftime('%Y-%m-%d')}", #type:ignore
-                    "insert": f"@entry:{entry.id} ",#type:ignore
+                    "subtitle": f"{topic.text} • {entry.date_added.strftime('%Y-%m-%d')}",  # type: ignore
+                    "insert": f"@entry:{entry.id} ",  # type: ignore
                 })
 
     return items[:20]
@@ -87,28 +133,33 @@ def parse_mentions_from_prompt(prompt: str, topic_id=None, entry_id=None):
 def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
     """Pulls the logged-in user's topics and/or specific entry from Django's database."""
     if entry_id:
-        entry = Entry.objects.filter(id=entry_id, topic__owner=user).select_related("topic").first()
+        entry = (
+            Entry.objects.filter(id=entry_id, topic__owner=user)
+            .select_related("topic")
+            .first()
+        )
         if not entry:
             return ""
         date_str = entry.date_added.strftime("%Y-%m-%d")
-        return f"=== Topic: {entry.topic.text} ===\n[Entry #{entry.id} | {date_str}] {entry.text}" #type:ignore
+        return f"=== Topic: {entry.topic.text} ===\n[Entry #{entry.id} | {date_str}] {entry.text}"  # type: ignore
 
-    topics = Topic.objects.filter(owner=user)
+    topics_qs = Topic.objects.filter(owner=user).prefetch_related("entry_set")
     if topic_id:
-        topics = topics.filter(id=topic_id)
+        topics_qs = topics_qs.filter(id=topic_id)
 
-    if not topics.exists():
+    topics = list(topics_qs)
+    if not topics:
         return ""
 
     lines = []
     for topic in topics:
         lines.append(f"=== Topic: {topic.text} ===")
-        entries = Entry.objects.filter(topic=topic).order_by("-date_added")[:20]
+        entries = sorted(topic.entry_set.all(), key=lambda e: e.date_added, reverse=True)[:20]
         if not entries:
             lines.append("(No entries yet)")
         for entry in entries:
             date_str = entry.date_added.strftime("%Y-%m-%d")
-            lines.append(f"[Entry #{entry.id} | {date_str}] {entry.text}") #type:ignore
+            lines.append(f"[Entry #{entry.id} | {date_str}] {entry.text}")  # type: ignore
 
     return "\n".join(lines)
 
@@ -153,13 +204,22 @@ def stream_prompt_summary(
     model: str = "openrouter/free",
     chat_history=None,
     on_complete_assistant=None,
+    mode: str = "auto",
+    study_mode: bool | None = None,
 ):
-    """Generator yielding SSE events with session memory and live telemetry."""
+    """Generator yielding SSE events with session memory, Auto/Normal/Study mode, and live telemetry."""
     temp = _clamp_temperature(temperature)
     clean_prompt, resolved_topic_id, resolved_entry_id = parse_mentions_from_prompt(
         prompt, topic_id=topic_id, entry_id=entry_id
     )
     history = _sanitize_history(chat_history)
+
+    requested_mode = normalize_mode(mode)
+    if study_mode is not None and requested_mode == "auto":
+        use_study_mode = bool(study_mode)
+        resolved_mode = "study" if use_study_mode else "normal"
+    else:
+        use_study_mode, resolved_mode = resolve_study_mode(requested_mode, clean_prompt)
 
     wait = remaining_cooldown(user)
     if wait > 0:
@@ -168,6 +228,8 @@ def stream_prompt_summary(
             "layer": 0,
             "total_layers": TOTAL_VISUAL_LAYERS,
             "temperature": temp,
+            "mode": requested_mode,
+            "resolved_mode": resolved_mode,
             "predicting_word": "—",
             "status": f"Cooldown ({wait}s)",
         })
@@ -184,6 +246,8 @@ def stream_prompt_summary(
         "layer": 4,
         "total_layers": TOTAL_VISUAL_LAYERS,
         "temperature": temp,
+        "mode": requested_mode,
+        "resolved_mode": resolved_mode,
         "predicting_word": "context",
         "status": "Fetching logs",
     })
@@ -197,6 +261,8 @@ def stream_prompt_summary(
             "layer": 0,
             "total_layers": TOTAL_VISUAL_LAYERS,
             "temperature": temp,
+            "mode": requested_mode,
+            "resolved_mode": resolved_mode,
             "predicting_word": "—",
             "status": "No logs found",
         })
@@ -214,7 +280,8 @@ def stream_prompt_summary(
         f"Learning logs context:\n{logs_text}"
     )
 
-    messages = [{"role": "system", "content": BASE_SYSTEM_PROMPT}]
+    system_prompt = build_system_prompt(study_mode=use_study_mode)
+    messages = [{"role": "system", "content": system_prompt}]
     messages.extend(history)
     messages.append({"role": "user", "content": current_turn_message})
 
@@ -248,8 +315,10 @@ def stream_prompt_summary(
         "layer": 12,
         "total_layers": TOTAL_VISUAL_LAYERS,
         "temperature": temp,
+        "mode": requested_mode,
+        "resolved_mode": resolved_mode,
         "predicting_word": "analyzing",
-        "status": "Forward pass",
+        "status": "Study mode" if use_study_mode else "Forward pass",
     })
 
     chunk_count = 0
@@ -295,6 +364,8 @@ def stream_prompt_summary(
                         "layer": layer_num,
                         "total_layers": TOTAL_VISUAL_LAYERS,
                         "temperature": temp,
+                        "mode": requested_mode,
+                        "resolved_mode": resolved_mode,
                         "predicting_word": _latest_word_candidate(reasoning_piece),
                         "status": "Reasoning",
                     })
@@ -315,6 +386,8 @@ def stream_prompt_summary(
                         "layer": layer_num,
                         "total_layers": TOTAL_VISUAL_LAYERS,
                         "temperature": temp,
+                        "mode": requested_mode,
+                        "resolved_mode": resolved_mode,
                         "predicting_word": _latest_word_candidate(content_piece),
                         "status": "Predicting token",
                     })
@@ -328,6 +401,8 @@ def stream_prompt_summary(
             "layer": TOTAL_VISUAL_LAYERS,
             "total_layers": TOTAL_VISUAL_LAYERS,
             "temperature": temp,
+            "mode": requested_mode,
+            "resolved_mode": resolved_mode,
             "predicting_word": "—",
             "status": "Complete",
         })
@@ -337,6 +412,7 @@ def stream_prompt_summary(
         yield _sse({"type": "error", "text": "Error: response timed out."})
     except requests.RequestException as e:
         yield _sse({"type": "error", "text": f"Could not reach the AI service right now: {e}"})
+
 
 def save_topic_from_ai(user, title: str, initial_entry_text: str = "") -> Topic:
     """Creates a new Topic owned by `user` (and an optional initial Entry)."""
@@ -369,7 +445,3 @@ def save_entry_from_ai(user, topic_id: int, entry_text: str, create_topic_if_mis
         topic = Topic.objects.create(owner=user, text=fallback_title[:200].rstrip())
 
     return Entry.objects.create(topic=topic, text=cleaned_text)
-
-# def emergency_stop():
-#     sys.exit()
-#     return "Emergency stop active."
