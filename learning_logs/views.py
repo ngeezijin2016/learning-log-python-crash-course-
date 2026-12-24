@@ -11,10 +11,10 @@ from .ai_summarizer import (
     save_topic_from_ai,
     stream_prompt_summary,
 )
-from .dashboard import plot_topic_entry
-from .models import Topic, Entry
+from .dashboard import collect_dashboard_payload, plot_topic_entry
+from .models import AISummaryRun, Topic, Entry
 from .forms import TopicForm, EntryForm
-from .dashboard import _collect_buckets  # or expose a helper returning (buckets, counts, unique_topics)
+
 
 @login_required
 def dashboard_data(request):
@@ -22,16 +22,8 @@ def dashboard_data(request):
     if period not in ("weekly", "monthly"):
         period = "weekly"
 
-    buckets, counts, unique_topics = _collect_buckets(request.user, period=period)
-    ai_runs = [0 for _ in buckets]  # wire to AISummaryRun later
-
-    return JsonResponse({
-        "period": period,
-        "labels": buckets,
-        "entries": counts,
-        "distinct_topics": unique_topics,
-        "ai_runs": ai_runs,
-    })
+    payload = collect_dashboard_payload(request.user, period=period)
+    return JsonResponse(payload)
 
 
 @login_required
@@ -44,7 +36,7 @@ def dashboard(request):
         "period": period,
         "total_entries": Entry.objects.filter(topic__owner=request.user).count(),
         "total_topics": Topic.objects.filter(owner=request.user).count(),
-        "ai_runs_total": 0,
+        "ai_runs_total": AISummaryRun.objects.filter(user=request.user).count(),
     }
     return render(request, "learning_logs/dashboard.html", context)
 
