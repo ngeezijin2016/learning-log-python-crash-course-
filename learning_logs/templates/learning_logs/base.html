@@ -527,23 +527,3 @@
   });
 </script>
 {% endblock content %}
-```[cite: 16]
-
-### 3. Quick `dashboard.html` Hook
-In `dashboard.html`, add `ai-feature` to the **AI Runs** card and listen for `ai-features-changed` to re-render the 3D surface without the `AI Runs` row when disabled:
-
-```html
-<div class="fluent-card ai-feature">
-  <div class="stat-label">AI Runs</div>
-  <div class="stat-value">{{ ai_runs_total|default:0 }}</div>
-</div>
-```[cite: 13]
-
-```js
-function isAIEnabled() {
-  return document.documentElement.getAttribute("data-ai-enabled") !== "false";
-}
-
-window.addEventListener("ai-features-changed", () => {
-  if (latestData) renderCurrentMode();
-});
