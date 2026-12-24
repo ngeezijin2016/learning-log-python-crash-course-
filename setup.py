@@ -19,6 +19,7 @@ def install_modules(python_exe):
 
 def main():
     print("This setup script only supports Windows 7, 10, 11.")
+    print("If you are using other OSs, use advanced setup by running python advanced_setup.py")
     input("Press enter to continue... ")
 
     if in_venv():

@@ -1,29 +1,50 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_POST
 from django.db.models import Q
+import json
 
-from django.views.decorators.http import require_POST
 from .ai_summarizer import (
     MAX_SESSION_MESSAGES,
     get_mention_candidates,
     save_topic_from_ai,
     stream_prompt_summary,
 )
+from .dashboard import plot_topic_entry
 from .models import Topic, Entry
 from .forms import TopicForm, EntryForm
 
-import json
-import os
-import urllib.error
-import urllib.request
-from django.http import StreamingHttpResponse
+
+@login_required
+def dashboard(request):
+    period = request.GET.get("period", "weekly").lower()
+    if period not in ("weekly", "monthly"):
+        period = "weekly"
+
+    context = {
+        "period": period,
+        "total_entries": Entry.objects.filter(topic__owner=request.user).count(),
+        "total_topics": Topic.objects.filter(owner=request.user).count(),
+        "ai_runs_total": 0,
+    }
+    return render(request, "learning_logs/dashboard.html", context)
+
+
+@login_required
+def dashboard_chart(request):
+    period = request.GET.get("period", "weekly").lower()
+    if period not in ("weekly", "monthly"):
+        period = "weekly"
+
+    buf = plot_topic_entry(request.user, period=period)
+    return HttpResponse(buf.getvalue(), content_type="image/png")
 
 
 def index(request):
     """The home page for Learning Log."""
     return render(request, 'learning_logs/index.html')
+
 
 @login_required
 def ai_mentions(request):
@@ -44,8 +65,6 @@ def topics(request):
 def topic(request, topic_id):
     """Show a single topic and all its entries."""
     topic = get_object_or_404(Topic, id=topic_id)
-
-    # Make sure the topic belongs to the current user
     if topic.owner != request.user:
         raise Http404
 
@@ -58,10 +77,8 @@ def topic(request, topic_id):
 def new_topic(request):
     """Add a new topic."""
     if request.method != 'POST':
-        # No data submitted; create a blank form.
         form = TopicForm()
     else:
-        # POST data submitted; process data.
         form = TopicForm(data=request.POST)
         if form.is_valid():
             new_topic = form.save(commit=False)
@@ -77,7 +94,6 @@ def new_topic(request):
 def new_entry(request, topic_id):
     """Add a new entry for a particular topic."""
     topic = get_object_or_404(Topic, id=topic_id)
-
     if topic.owner != request.user:
         raise Http404
 
@@ -100,7 +116,6 @@ def edit_entry(request, entry_id):
     """Edit an existing entry."""
     entry = get_object_or_404(Entry, id=entry_id)
     topic = entry.topic
-
     if topic.owner != request.user:
         raise Http404
 
@@ -121,7 +136,6 @@ def edit_entry(request, entry_id):
 def delete_entry_ajax(request, entry_id):
     """Delete an entry asynchronously for the dust particle animation."""
     entry = get_object_or_404(Entry, id=entry_id)
-
     if entry.topic.owner != request.user:
         raise Http404
 
@@ -134,8 +148,6 @@ def delete_entry_ajax(request, entry_id):
 def delete_topic_ajax(request, topic_id):
     """Delete an entire topic and its entries asynchronously."""
     topic = get_object_or_404(Topic, id=topic_id)
-
-    # Strict ownership check
     if topic.owner != request.user:
         raise Http404
 
@@ -146,6 +158,7 @@ def delete_topic_ajax(request, topic_id):
 @login_required
 def settings(request):
     return render(request, 'learning_logs/settings.html')
+
 
 @login_required
 def ai_summary(request):
@@ -184,6 +197,7 @@ def ai_summary_stream(request):
     response["X-Accel-Buffering"] = "no"
     return response
 
+
 @login_required
 @require_POST
 def ai_save_topic(request):
@@ -209,6 +223,7 @@ def ai_save_topic(request):
         "id": topic.id,
         "topic_text": topic.text,
     }, status=201)
+
 
 @login_required
 def search(request):

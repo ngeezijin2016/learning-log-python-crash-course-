@@ -1,0 +1,117 @@
+{% extends "learning_logs/base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+  .dash-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .dash-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .dash-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+  }
+  .dash-toggle {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    gap: 4px;
+  }
+  .dash-pill {
+    text-decoration: none;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .dash-pill.active {
+    background: var(--accent-color);
+    color: #ffffff;
+  }
+  .dash-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+  }
+  .fluent-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .stat-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+  .stat-value {
+    margin-top: 6px;
+    font-size: 1.6rem;
+    font-weight: 700;
+  }
+  .dash-chart-box img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+  }
+</style>
+
+<div class="dash-wrap">
+  <div class="dash-header">
+    <h2>Learning Log Dashboard</h2>
+    <div class="dash-toggle" role="group" aria-label="Timeframe">
+      <a href="{% url 'learning_logs:dashboard' %}?period=weekly"
+         class="dash-pill {% if period == 'weekly' %}active{% endif %}">
+        Weekly
+      </a>
+      <a href="{% url 'learning_logs:dashboard' %}?period=monthly"
+         class="dash-pill {% if period == 'monthly' %}active{% endif %}">
+        Monthly
+      </a>
+    </div>
+  </div>
+
+  <div class="dash-stats">
+    <div class="fluent-card">
+      <div class="stat-label">Total Entries</div>
+      <div class="stat-value">{{ total_entries|default:0 }}</div>
+    </div>
+    <div class="fluent-card">
+      <div class="stat-label">Topics</div>
+      <div class="stat-value">{{ total_topics|default:0 }}</div>
+    </div>
+    <div class="fluent-card">
+      <div class="stat-label">AI Runs</div>
+      <div class="stat-value">{{ ai_runs_total|default:0 }}</div>
+    </div>
+  </div>
+
+  <div class="fluent-card dash-chart-box">
+    {% if chart_data_uri %}
+      <img src="{{ chart_data_uri }}" alt="Learning log {{ period }} chart">
+    {% else %}
+      <img src="{% url 'learning_logs:dashboard_chart' %}?period={{ period|default:'weekly' }}"
+           alt="Learning log {{ period }} chart">
+    {% endif %}
+  </div>
+</div>
+{% endblock content %}

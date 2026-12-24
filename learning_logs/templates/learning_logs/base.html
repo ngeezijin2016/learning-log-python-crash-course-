@@ -214,6 +214,7 @@
     <div class="nav-links">
       <a href="{% url 'learning_logs:index' %}">Home</a>
       <a href="{% url 'learning_logs:topics' %}">Topics</a>
+      <a href="{% url 'learning_logs:dashboard' %}">Dashboard</a>
       <a href="{% url 'learning_logs:search' %}"
          class="nav-icon-btn"
          aria-label="Search"
@@ -289,7 +290,6 @@
       localStorage.setItem('fluent-theme', theme);
       updateToggleUI(isDark);
 
-      // Sync checkbox in settings page if present
       const settingsCheckbox = document.getElementById('settings-theme-toggle');
       if (settingsCheckbox) settingsCheckbox.checked = isDark;
     }
@@ -308,7 +308,6 @@
       }
     }
 
-    // Load stored theme
     const savedTheme = localStorage.getItem('fluent-theme') || 'light';
     applyTheme(savedTheme);
   </script>
