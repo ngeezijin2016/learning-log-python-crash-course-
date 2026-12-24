@@ -14,6 +14,24 @@ from .ai_summarizer import (
 from .dashboard import plot_topic_entry
 from .models import Topic, Entry
 from .forms import TopicForm, EntryForm
+from .dashboard import _collect_buckets  # or expose a helper returning (buckets, counts, unique_topics)
+
+@login_required
+def dashboard_data(request):
+    period = request.GET.get("period", "weekly").lower()
+    if period not in ("weekly", "monthly"):
+        period = "weekly"
+
+    buckets, counts, unique_topics = _collect_buckets(request.user, period=period)
+    ai_runs = [0 for _ in buckets]  # wire to AISummaryRun later
+
+    return JsonResponse({
+        "period": period,
+        "labels": buckets,
+        "entries": counts,
+        "distinct_topics": unique_topics,
+        "ai_runs": ai_runs,
+    })
 
 
 @login_required

@@ -20,6 +20,12 @@
     font-size: 1.5rem;
     font-weight: 600;
   }
+  .dash-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
   .dash-toggle {
     display: inline-flex;
     padding: 3px;
@@ -30,6 +36,9 @@
   }
   .dash-pill {
     text-decoration: none;
+    border: none;
+    background: transparent;
+    cursor: pointer;
     padding: 6px 14px;
     border-radius: 999px;
     font-size: 0.88rem;
@@ -67,26 +76,32 @@
     font-size: 1.6rem;
     font-weight: 700;
   }
-  .dash-chart-box img {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 10px;
+  .dash-hint {
+    margin-top: 10px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
   }
 </style>
 
 <div class="dash-wrap">
   <div class="dash-header">
     <h2>Learning Log Dashboard</h2>
-    <div class="dash-toggle" role="group" aria-label="Timeframe">
-      <a href="{% url 'learning_logs:dashboard' %}?period=weekly"
-         class="dash-pill {% if period == 'weekly' %}active{% endif %}">
-        Weekly
-      </a>
-      <a href="{% url 'learning_logs:dashboard' %}?period=monthly"
-         class="dash-pill {% if period == 'monthly' %}active{% endif %}">
-        Monthly
-      </a>
+    <div class="dash-controls">
+      <div class="dash-toggle" role="group" aria-label="Timeframe">
+        <a href="{% url 'learning_logs:dashboard' %}?period=weekly"
+           class="dash-pill {% if period == 'weekly' %}active{% endif %}">
+          Weekly
+        </a>
+        <a href="{% url 'learning_logs:dashboard' %}?period=monthly"
+           class="dash-pill {% if period == 'monthly' %}active{% endif %}">
+          Monthly
+        </a>
+      </div>
+
+      <div class="dash-toggle" role="group" aria-label="Chart mode">
+        <button type="button" class="dash-pill active" id="mode2dBtn">2D</button>
+        <button type="button" class="dash-pill" id="mode3dBtn">3D</button>
+      </div>
     </div>
   </div>
 
@@ -105,13 +120,177 @@
     </div>
   </div>
 
-  <div class="fluent-card dash-chart-box">
-    {% if chart_data_uri %}
-      <img src="{{ chart_data_uri }}" alt="Learning log {{ period }} chart">
-    {% else %}
-      <img src="{% url 'learning_logs:dashboard_chart' %}?period={{ period|default:'weekly' }}"
-           alt="Learning log {{ period }} chart">
-    {% endif %}
+  <div class="fluent-card">
+    <div id="chart2dWrap" style="position: relative; height: 360px;">
+      <canvas id="activityCanvas"></canvas>
+    </div>
+    <div id="chart3dWrap" style="display: none; height: 420px;"></div>
+    <div class="dash-hint" id="chartHint">
+      Hover to inspect values. Switch to 3D to drag, orbit, and zoom a Viridis surface.
+    </div>
   </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+  const initialPeriod = "{{ period|default:'weekly' }}";
+  let currentPeriod = initialPeriod;
+  let currentMode = "2d";
+  let latestData = null;
+  let chart2d = null;
+
+  function isDarkTheme() {
+    return document.documentElement.getAttribute("data-theme") === "dark";
+  }
+
+  async function loadData(period) {
+    const res = await fetch(`{% url 'learning_logs:dashboard_data' %}?period=${encodeURIComponent(period)}`);
+    if (!res.ok) return;
+    latestData = await res.json();
+    renderCurrentMode();
+  }
+
+  function render2D(d) {
+    const canvas = document.getElementById("activityCanvas");
+    const ctx = canvas.getContext("2d");
+    if (chart2d) chart2d.destroy();
+
+    const dark = isDarkTheme();
+    const textColor = dark ? "#e5e5e5" : "#1a1a1a";
+    const gridColor = dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)";
+
+    chart2d = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: d.labels || [],
+        datasets: [
+          {
+            label: "Entries",
+            data: d.entries || [],
+            backgroundColor: dark ? "rgba(71, 158, 245, 0.75)" : "rgba(0, 120, 212, 0.75)"
+          },
+          {
+            type: "line",
+            label: "Distinct topics",
+            data: d.distinct_topics || [],
+            borderColor: dark ? "#90c8ff" : "#106ebe",
+            backgroundColor: dark ? "#90c8ff" : "#106ebe",
+            tension: 0.25
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { labels: { color: textColor } }
+        },
+        scales: {
+          x: { ticks: { color: textColor }, grid: { color: gridColor } },
+          y: {
+            beginAtZero: true,
+            ticks: { precision: 0, color: textColor },
+            grid: { color: gridColor }
+          }
+        }
+      }
+    });
+  }
+
+  function render3D(d) {
+    const labels = d.labels || [];
+    if (!labels.length) {
+      Plotly.newPlot("chart3dWrap", [], {
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        annotations: [{
+          text: "No learning log entries yet",
+          showarrow: false,
+          font: { size: 15, color: isDarkTheme() ? "#e5e5e5" : "#1a1a1a" }
+        }]
+      }, { responsive: true });
+      return;
+    }
+
+    const dark = isDarkTheme();
+    const fontColor = dark ? "#e5e5e5" : "#1a1a1a";
+    const z = [
+      d.entries || [],
+      d.distinct_topics || [],
+      d.ai_runs || []
+    ];
+
+    const trace = {
+      type: "surface",
+      x: labels,
+      y: ["Entries", "Topics", "AI Runs"],
+      z: z,
+      colorscale: "Viridis",
+      hovertemplate: "Period: %{x}<br>Metric: %{y}<br>Value: %{z}<extra></extra>"
+    };
+
+    Plotly.newPlot("chart3dWrap", [trace], {
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(0,0,0,0)",
+      font: { color: fontColor },
+      margin: { l: 0, r: 0, t: 24, b: 0 },
+      scene: {
+        xaxis: { title: "Period", color: fontColor },
+        yaxis: { title: "Metric", color: fontColor },
+        zaxis: { title: "Count", color: fontColor }
+      }
+    }, { responsive: true });
+  }
+
+  function renderCurrentMode() {
+    if (!latestData) return;
+    const is3d = currentMode === "3d";
+    document.getElementById("chart2dWrap").style.display = is3d ? "none" : "block";
+    document.getElementById("chart3dWrap").style.display = is3d ? "block" : "none";
+    document.getElementById("mode2dBtn").classList.toggle("active", !is3d);
+    document.getElementById("mode3dBtn").classList.toggle("active", is3d);
+
+    if (is3d) {
+      render3D(latestData);
+    } else {
+      render2D(latestData);
+    }
+  }
+
+  document.getElementById("mode2dBtn").addEventListener("click", () => {
+    currentMode = "2d";
+    renderCurrentMode();
+  });
+
+  document.getElementById("mode3dBtn").addEventListener("click", () => {
+    currentMode = "3d";
+    renderCurrentMode();
+  });
+
+  document.querySelectorAll(".dash-toggle a.dash-pill").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const url = new URL(link.href);
+      currentPeriod = url.searchParams.get("period") || "weekly";
+      document.querySelectorAll(".dash-toggle a.dash-pill").forEach((el) => {
+        el.classList.toggle("active", el === link);
+      });
+      history.replaceState(null, "", link.href);
+      loadData(currentPeriod);
+    });
+  });
+
+  // Re-apply chart colors when base.html toggles Fluent light/dark theme
+  const themeObserver = new MutationObserver(() => {
+    if (latestData) renderCurrentMode();
+  });
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"]
+  });
+
+  loadData(currentPeriod);
+</script>
 {% endblock content %}

@@ -20,4 +20,5 @@ urlpatterns = [
     path("ai_summary/mentions/", views.ai_mentions, name="ai_mentions"),
     path("ai_summary/save-topic/", views.ai_save_topic, name="ai_save_topic"),
     path('search/', views.search, name='search'),
+    path("dashboard/data.json", views.dashboard_data, name="dashboard_data"),
 ]
