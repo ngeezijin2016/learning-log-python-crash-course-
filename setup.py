@@ -1,41 +1,100 @@
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
+import requests
 
-# Get the exact directory where this setup script lives
+API_URL = "https://openrouter.ai/api/v1/chat/completions"
+FREE_MODEL = "openrouter/free"
+ALLOWED_PREFIXES = ("pip install ", "python -m pip install ")
 BASE_DIR = Path(__file__).resolve().parent
-VENV_DIR = BASE_DIR / "ll_env"
-REQUIREMENTS_FILE = BASE_DIR / "requirements.txt"
 
-def in_venv():
-    return sys.prefix != sys.base_prefix
 
-def install_modules(python_exe):
-    if REQUIREMENTS_FILE.is_file():
-        subprocess.run([str(python_exe), "-m", "pip", "install", "-r", str(REQUIREMENTS_FILE)], check=True)
-    else:
-        print(f"Error: Could not find {REQUIREMENTS_FILE}")
+def install_requirements(req_file: Path, venv_python: Path) -> bool:
+    if not req_file.exists():
+        return False
+    res = subprocess.run([str(venv_python), "-m", "pip", "install", "-r", str(req_file)])
+    return res.returncode == 0
 
-def main():
-    print("This setup script only supports Windows 7, 10, 11.")
-    print("If you are using other OSs, use advanced setup by running python advanced_setup.py")
-    input("Press enter to continue... ")
 
-    if in_venv():
-        print("Virtual Environment Detected. Activation skipped. Installing modules...")
-        install_modules(sys.executable)
-    else:
-        if VENV_DIR.is_dir():
-            print("Found 'll_env' folder. Installing modules directly into it...")
-            # On Windows, virtual environments use 'Scripts', not 'bin'
-            venv_python = VENV_DIR / "Scripts" / "python.exe"
-            install_modules(venv_python)
-        else:
-            print("'ll_env' folder not found. Creating virtual environment...")
-            subprocess.run([sys.executable, "-m", "venv", str(VENV_DIR)], check=True)
-            venv_python = VENV_DIR / "Scripts" / "python.exe"
-            install_modules(venv_python)
+def install_fallback_deps(venv_python: Path) -> bool:
+    fallback_pkgs = ["requests", "SpeechRecognition", "pyttsx3"]
+    res = subprocess.run([str(venv_python), "-m", "pip", "install", *fallback_pkgs])
+    return res.returncode == 0
+
+
+def ask_openrouter_for_pip_cmd(error_text: str) -> str | None:
+    api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    if not api_key:
+        print("⚠️ No OPENROUTER_API_KEY found; skipping AI command fallback.")
+        print("[Tip] Set $env:OPENROUTER_API_KEY in PowerShell and rerun setup.py")
+        return None
+
+    payload = {
+        "model": FREE_MODEL,
+        "messages": [
+            {"role": "system", "content": "Reply with ONE safe pip install command only."},
+            {"role": "user", "content": f"Missing requirements.txt error:\n{error_text}"},
+        ],
+    }
+    r = requests.post(
+        API_URL,
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        json=payload,
+        timeout=20,
+    )
+    r.raise_for_status()
+    cmd = r.json()["choices"][0]["message"]["content"].strip().strip("`")
+    return cmd if cmd.startswith(ALLOWED_PREFIXES) else None
+
+
+def try_and_solve(req_file: Path, venv_python: Path) -> None:
+    print(f"🔎 Checking {req_file}...")
+    if install_requirements(req_file, venv_python):
+        print("✅ Requirements installed.")
+        return
+
+    print("⚠️ requirements.txt missing or install failed; trying fallback packages...")
+    if install_fallback_deps(venv_python):
+        print("✅ Fallback packages installed.")
+        return
+
+    cmd = ask_openrouter_for_pip_cmd(f"{req_file} missing and fallback failed")
+    if cmd and re.fullmatch(r"[A-Za-z0-9_.\- =]+", cmd.split("install ", 1)[-1]):
+        print(f"🤖 Suggested command: {cmd}")
+        if input("Run this command? (y/n): ").strip().lower() == "y":
+            subprocess.run([str(venv_python), "-m", *cmd.split(" -m ", 1)[-1].split()], check=False)
+
+
+def set_django_secret_key(venv_python: Path) -> str:
+    key = subprocess.check_output(
+        [
+            str(venv_python),
+            "-c",
+            "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())",
+        ],
+        text=True,
+    ).strip()
+    print(f"Generated DJANGO_SECRET_KEY: {key}")
+    env_path = BASE_DIR / ".env"
+    if input("Save to .env in project root? (y/n): ").strip().lower() == "y":
+        env_path.write_text(f"DJANGO_SECRET_KEY={key}\n", encoding="utf-8")
+        print(f"✅ Wrote {env_path}")
+    return key
+
+
+def main() -> None:
+    venv_python = Path(sys.executable)
+    req_file = BASE_DIR / "requirements.txt"
+    try_and_solve(req_file, venv_python)
+
+    env = os.environ.copy()
+    if not env.get("DJANGO_SECRET_KEY"):
+        env["DJANGO_SECRET_KEY"] = set_django_secret_key(venv_python)
+
+    subprocess.run([str(venv_python), str(BASE_DIR / "manage.py"), "check"], env=env, check=False)
+
 
 if __name__ == "__main__":
     main()
