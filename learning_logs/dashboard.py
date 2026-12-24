@@ -5,9 +5,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+from django.db.models import Sum
 from django.utils import timezone
 
-from .models import Entry, Topic
+from .models import AISummaryRun, Entry, Topic
 
 
 def _bucket_key(dt, period: str) -> str:
@@ -19,6 +20,18 @@ def _bucket_key(dt, period: str) -> str:
         iso_year, iso_week, _ = local_dt.isocalendar()
         return f"{iso_year}-W{iso_week:02d}"
     raise ValueError("period must be 'weekly' or 'monthly'")
+
+
+def _collect_ai_usage(user, period: str = "weekly") -> tuple[dict[str, int], int, int]:
+    runs_qs = AISummaryRun.objects.filter(user=user).order_by("created_at")
+    usage_by_bucket = defaultdict(int)
+    total_runs = 0
+    for run in runs_qs:
+        key = _bucket_key(run.created_at, period)
+        usage_by_bucket[key] += 1
+        total_runs += 1
+    total_tokens = int(runs_qs.aggregate(total=Sum("tokens_used")).get("total") or 0)
+    return dict(usage_by_bucket), total_runs, total_tokens
 
 
 def _collect_buckets(user, period: str = "weekly"):
@@ -42,10 +55,34 @@ def _collect_buckets(user, period: str = "weekly"):
         entry_counts.setdefault(key, 0)
         topic_sets[key].add(topic.id)
 
+    ai_map, total_ai_runs, total_ai_tokens = _collect_ai_usage(user, period=period)
+    for bucket_key in ai_map:
+        entry_counts.setdefault(bucket_key, 0)
+        topic_sets.setdefault(bucket_key, set())
+
     buckets = sorted(entry_counts.keys())
     counts = [entry_counts[b] for b in buckets]
     unique_topics = [len(topic_sets[b]) for b in buckets]
-    return buckets, counts, unique_topics
+    ai_runs = [int(ai_map.get(b, 0)) for b in buckets]
+    return buckets, counts, unique_topics, ai_runs, total_ai_runs, total_ai_tokens
+
+
+def collect_dashboard_payload(user, period: str = "weekly") -> dict:
+    period_clean = (period or "weekly").strip().lower()
+    if period_clean not in ("weekly", "monthly"):
+        period_clean = "weekly"
+    buckets, counts, unique_topics, ai_runs, total_ai_runs, total_ai_tokens = _collect_buckets(
+        user, period=period_clean
+    )
+    return {
+        "period": period_clean,
+        "labels": buckets,
+        "entries": counts,
+        "distinct_topics": unique_topics,
+        "ai_runs": ai_runs,
+        "ai_runs_total": total_ai_runs,
+        "ai_tokens_total": total_ai_tokens,
+    }
 
 
 def plot_topic_entry(
@@ -55,9 +92,10 @@ def plot_topic_entry(
     ai_tokens_total: int | None = None,
 ) -> io.BytesIO:
     """Renders a PNG buffer with entries/topics (top) and AI summarizer usage (bottom)."""
-    buckets, counts, unique_topics = _collect_buckets(user, period=period)
-    ai_map = ai_usage_by_bucket or {}
-    ai_runs = [int(ai_map.get(b, 0)) for b in buckets]
+    buckets, counts, unique_topics, ai_runs, _, collected_tokens = _collect_buckets(user, period=period)
+    if ai_usage_by_bucket is not None:
+        ai_runs = [int(ai_usage_by_bucket.get(b, 0)) for b in buckets]
+    tokens_total = collected_tokens if ai_tokens_total is None else ai_tokens_total
 
     fig, (ax_main, ax_ai) = plt.subplots(
         2,
@@ -89,9 +127,7 @@ def plot_topic_entry(
         ax_ai.grid(axis="y", linestyle="--", alpha=0.35)
 
         total_runs = sum(ai_runs)
-        footer = f"AI Summarizer: {total_runs} tracked run(s)"
-        if ai_tokens_total is not None:
-            footer += f" | {ai_tokens_total} tokens"
+        footer = f"AI Summarizer: {total_runs} tracked run(s) | {tokens_total} tokens"
         fig.text(0.01, 0.01, footer, fontsize=9)
         fig.subplots_adjust(bottom=0.18)
 

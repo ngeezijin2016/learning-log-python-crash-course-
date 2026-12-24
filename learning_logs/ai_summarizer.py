@@ -4,7 +4,7 @@ import re
 import time
 import requests  # type: ignore
 from django.core.cache import cache
-from .models import Topic, Entry
+from .models import AISummaryRun, Entry, Topic
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 COOLDOWN_SECONDS = 10
@@ -195,6 +195,21 @@ def _sanitize_history(history) -> list[dict]:
     return cleaned
 
 
+def _record_ai_run(user, model_name: str, usage: dict | None, prompt_text: str, output_text: str) -> None:
+    if not getattr(user, "is_authenticated", False):
+        return
+    tokens_used = 0
+    if isinstance(usage, dict):
+        tokens_used = int(usage.get("total_tokens") or 0)
+    if tokens_used <= 0:
+        tokens_used = max(1, (len(prompt_text) + len(output_text)) // 4)
+    AISummaryRun.objects.create(
+        user=user,
+        tokens_used=tokens_used,
+        model_name=(model_name or "")[:120],
+    )
+
+
 def stream_prompt_summary(
     user,
     prompt: str = "",
@@ -323,6 +338,7 @@ def stream_prompt_summary(
 
     chunk_count = 0
     accumulated_content = ""
+    usage_data = None
 
     try:
         with requests.post(
@@ -347,6 +363,9 @@ def stream_prompt_summary(
                     event_obj = json.loads(data_str)
                 except json.JSONDecodeError:
                     continue
+
+                if isinstance(event_obj.get("usage"), dict):
+                    usage_data = event_obj["usage"]
 
                 choices = event_obj.get("choices") or []
                 if not choices:
@@ -393,8 +412,16 @@ def stream_prompt_summary(
                     })
                     yield _sse({"type": "token", "text": content_piece})
 
-        if accumulated_content and callable(on_complete_assistant):
-            on_complete_assistant(user_instruction, accumulated_content)
+        if accumulated_content:
+            _record_ai_run(
+                user=user,
+                model_name=model,
+                usage=usage_data,
+                prompt_text=current_turn_message,
+                output_text=accumulated_content,
+            )
+            if callable(on_complete_assistant):
+                on_complete_assistant(user_instruction, accumulated_content)
 
         yield _sse({
             "type": "telemetry",
