@@ -51,3 +51,8 @@ Google
 And all the tools involved in <developing> this project.
 
 15.12.2026: 4.59 p.m.: 50 commit to GitHub milestone reached.
+
+
+### Artificial Intellgence Disclamer:
+
+Learning Log does not host or train in-house AI models. When enabled, a request routes to an external model, sends `BASE_SYSTEM_PROMPT along with your prompt and entry payload, polls/streams telemetry and thinking stages, and returns the result.
