@@ -1,0 +1,21 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<div style="max-width: 920px; margin: 28px auto; padding: 0 16px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <h2 style="margin:0;">Study Spaces</h2>
+    <a href="{% url 'learning_logs:dashboard' %}">Back to Dashboard</a>
+  </div>
+
+  {% for s in spaces %}
+    <div style="padding:14px 18px; border:1px solid rgba(128,128,128,0.25); border-radius:14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <strong><a href="{% url 'learning_logs:space_detail' s.id %}">{{ s.title }}</a></strong>
+        <div style="font-size:0.85rem; opacity:0.75;">Pomodoro: {{ s.pomodoro_minutes }}m · Overwatch: {{ s.overwatch_enabled|yesno:"On,Off" }}</div>
+      </div>
+      <a href="{% url 'learning_logs:space_detail' s.id %}">Open</a>
+    </div>
+  {% empty %}
+    <p>No study spaces yet. Start one from the Dashboard or type <code>/start space</code> in AI Summary.</p>
+  {% endfor %}
+</div>
+{% endblock content %}
