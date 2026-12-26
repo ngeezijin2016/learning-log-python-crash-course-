@@ -26,56 +26,27 @@
     align-items: center;
     gap: 10px;
   }
-  .dash-toggle {
-    display: inline-flex;
-    padding: 3px;
-    border-radius: 999px;
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    gap: 4px;
-  }
-  .dash-pill {
-    text-decoration: none;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    transition: background 0.15s ease, color 0.15s ease;
-  }
-  .dash-pill.active {
-    background: var(--accent-color);
-    color: #ffffff;
-  }
 
-  /* Fluent Design 3 Liquid Glass Switch -> /spaces/ */
-  .f3-spaces-switch {
+  /* Shared Fluent Design 3 Liquid Glass surface */
+  .f3-glass-pill,
+  .dash-toggle {
     position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 5px 12px 5px 7px;
-    border-radius: 999px;
-    text-decoration: none;
-    color: inherit;
     overflow: hidden;
     background:
-      linear-gradient(135deg, rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.16)),
-      radial-gradient(circle at 18% 20%, rgba(71, 158, 245, 0.34), transparent 65%);
-    border: 1px solid rgba(255, 255, 255, 0.52);
+      linear-gradient(135deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.18)),
+      radial-gradient(circle at 18% 20%, rgba(71, 158, 245, 0.28), transparent 65%);
+    border: 1px solid rgba(255, 255, 255, 0.55);
     box-shadow:
       0 8px 24px rgba(15, 23, 42, 0.12),
       inset 0 1px 1px rgba(255, 255, 255, 0.85),
-      inset 0 -1px 2px rgba(15, 108, 189, 0.22);
+      inset 0 -1px 2px rgba(15, 108, 189, 0.2);
     backdrop-filter: blur(22px) saturate(185%);
     -webkit-backdrop-filter: blur(22px) saturate(185%);
-    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
   }
-  body.dark-mode .f3-spaces-switch,
-  [data-theme="dark"] .f3-spaces-switch {
+  body.dark-mode .f3-glass-pill,
+  [data-theme="dark"] .f3-glass-pill,
+  body.dark-mode .dash-toggle,
+  [data-theme="dark"] .dash-toggle {
     background:
       linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04)),
       radial-gradient(circle at 18% 20%, rgba(71, 158, 245, 0.35), transparent 65%);
@@ -85,7 +56,23 @@
       inset 0 1px 1px rgba(255, 255, 255, 0.28),
       inset 0 -1px 2px rgba(71, 158, 245, 0.25);
   }
-  .f3-spaces-switch::before {
+
+  /* Spaces liquid-glass pill (no slider) */
+  .f3-spaces-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    text-decoration: none;
+    color: var(--text-primary);
+    font-size: 0.88rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+  }
+  .f3-spaces-pill::before,
+  .dash-toggle::before {
     content: "";
     position: absolute;
     inset: -40% -20%;
@@ -94,46 +81,53 @@
     transition: transform 0.65s ease;
     pointer-events: none;
   }
-  .f3-spaces-switch:hover {
-    transform: translateY(-1px) scale(1.02);
+  .f3-spaces-pill:hover,
+  .dash-toggle:hover {
+    transform: translateY(-1px);
     border-color: rgba(71, 158, 245, 0.72);
     box-shadow:
-      0 12px 28px rgba(15, 108, 189, 0.24),
+      0 12px 28px rgba(15, 108, 189, 0.22),
       inset 0 1px 1px rgba(255, 255, 255, 0.9);
   }
-  .f3-spaces-switch:hover::before {
+  .f3-spaces-pill:hover::before,
+  .dash-toggle:hover::before {
     transform: translateX(120%);
   }
-  .f3-spaces-switch:active {
+  .f3-spaces-pill:active {
     transform: scale(0.97);
   }
-  .f3-switch-track {
-    position: relative;
-    width: 44px;
-    height: 24px;
+
+  /* Segmented liquid-glass toggles (Weekly/Monthly, 2D/3D) */
+  .dash-toggle {
+    display: inline-flex;
+    padding: 3px;
     border-radius: 999px;
-    background: linear-gradient(135deg, rgba(15, 108, 189, 0.85), rgba(79, 70, 229, 0.85));
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25), 0 0 12px rgba(71, 158, 245, 0.35);
-    flex-shrink: 0;
+    gap: 4px;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
   }
-  .f3-switch-thumb {
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 30% 25%, #ffffff, rgba(240, 248, 255, 0.88));
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), inset 0 1px 1px #ffffff;
-    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-  .f3-spaces-switch.is-navigating .f3-switch-thumb {
-    transform: translateX(-18px) scale(1.08);
-  }
-  .f3-switch-label {
+  .dash-pill {
+    position: relative;
+    z-index: 1;
+    text-decoration: none;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 6px 14px;
+    border-radius: 999px;
     font-size: 0.88rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .dash-pill:hover {
+    color: var(--text-primary);
+  }
+  .dash-pill.active {
+    background: linear-gradient(135deg, rgba(15, 108, 189, 0.9), rgba(79, 70, 229, 0.88));
+    color: #ffffff;
+    box-shadow:
+      0 4px 14px rgba(15, 108, 189, 0.32),
+      inset 0 1px 1px rgba(255, 255, 255, 0.55);
   }
 
   .dash-stats {
@@ -174,15 +168,11 @@
     <h2>Learning Log Dashboard</h2>
     <div class="dash-controls">
       <a href="{% url 'learning_logs:spaces_list' %}"
-         class="f3-spaces-switch"
-         id="dashboard-spaces-switch"
-         role="switch"
-         aria-checked="false"
+         class="f3-glass-pill f3-spaces-pill"
+         id="dashboard-spaces-pill"
          aria-label="Open Study Spaces">
-        <span class="f3-switch-track" aria-hidden="true">
-          <span class="f3-switch-thumb"></span>
-        </span>
-        <span class="f3-switch-label">Spaces</span>
+        <span>Spaces</span>
+        <span aria-hidden="true">→</span>
       </a>
 
       <div class="dash-toggle" role="group" aria-label="Timeframe">
@@ -356,16 +346,6 @@
       render2D(latestData);
     }
   }
-
-  const spacesSwitch = document.getElementById("dashboard-spaces-switch");
-  spacesSwitch?.addEventListener("click", (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    spacesSwitch.classList.add("is-navigating");
-    spacesSwitch.setAttribute("aria-checked", "true");
-    const target = spacesSwitch.href;
-    setTimeout(() => { window.location.href = target; }, 140);
-  });
 
   document.getElementById("mode2dBtn").addEventListener("click", () => {
     currentMode = "2d";
