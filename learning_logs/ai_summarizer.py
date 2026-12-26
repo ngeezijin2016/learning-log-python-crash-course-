@@ -236,6 +236,35 @@ def stream_prompt_summary(
     else:
         use_study_mode, resolved_mode = resolve_study_mode(requested_mode, clean_prompt)
 
+    if re.fullmatch(r"/tree(?:\s+.*)?", clean_prompt, re.IGNORECASE):
+        tree_text = build_logs_tree(
+            user, topic_id=resolved_topic_id, entry_id=resolved_entry_id
+        )
+        yield _sse({"type": "step", "step": 1, "text": "Rendering local /tree view (no AI)..."})
+        yield _sse({
+            "type": "telemetry",
+            "layer": 0,
+            "total_layers": TOTAL_VISUAL_LAYERS,
+            "temperature": temp,
+            "mode": "tree",
+            "resolved_mode": "tree",
+            "predicting_word": "—",
+            "status": "Local /tree",
+        })
+        yield _sse({"type": "token", "text": f"```text\n{tree_text}\n```"})
+        yield _sse({
+            "type": "telemetry",
+            "layer": TOTAL_VISUAL_LAYERS,
+            "total_layers": TOTAL_VISUAL_LAYERS,
+            "temperature": temp,
+            "mode": "tree",
+            "resolved_mode": "tree",
+            "predicting_word": "—",
+            "status": "Complete",
+        })
+        yield _sse({"type": "done"})
+        return
+
     wait = remaining_cooldown(user)
     if wait > 0:
         yield _sse({
@@ -472,3 +501,52 @@ def save_entry_from_ai(user, topic_id: int, entry_text: str, create_topic_if_mis
         topic = Topic.objects.create(owner=user, text=fallback_title[:200].rstrip())
 
     return Entry.objects.create(topic=topic, text=cleaned_text)
+
+def build_logs_tree(user, topic_id=None, entry_id=None) -> str:
+    """Formats the user's topics and entries as a PowerShell-style tree (no AI)."""
+    if entry_id:
+        entry = (
+            Entry.objects.filter(id=entry_id, topic__owner=user)
+            .select_related("topic")
+            .first()
+        )
+        if not entry:
+            return "LearningLogs\n└── (No matching entry found)"
+        snippet = " ".join(entry.text.split())
+        date_str = entry.date_added.strftime("%Y-%m-%d")
+        return (
+            f"LearningLogs ({user.username})\n"
+            f"└── {entry.topic.text} [#{entry.id}]\n"
+            f"    └── [Entry #{entry.id} | {date_str}] {snippet}"
+        )
+
+    topics_qs = Topic.objects.filter(owner=user).prefetch_related("entry_set").order_by("date_added")
+    if topic_id:
+        topics_qs = topics_qs.filter(id=topic_id)
+
+    topics = list(topics_qs)
+    if not topics:
+        return f"LearningLogs ({user.username})\n└── (No topics yet)"
+
+    lines = [f"LearningLogs ({user.username})"]
+    for t_idx, topic in enumerate(topics):
+        is_last_topic = t_idx == len(topics) - 1
+        t_prefix = "└── " if is_last_topic else "├── "
+        child_pad = "    " if is_last_topic else "│   "
+        lines.append(f"{t_prefix}{topic.text} [Topic #{topic.id}]")
+
+        entries = sorted(topic.entry_set.all(), key=lambda e: e.date_added, reverse=True)
+        if not entries:
+            lines.append(f"{child_pad}└── (No entries)")
+            continue
+
+        for e_idx, entry in enumerate(entries):
+            is_last_entry = e_idx == len(entries) - 1
+            e_prefix = "└── " if is_last_entry else "├── "
+            snippet = " ".join(entry.text.split())
+            if len(snippet) > 90:
+                snippet = snippet[:87] + "..."
+            date_str = entry.date_added.strftime("%Y-%m-%d")
+            lines.append(f"{child_pad}{e_prefix}[#{entry.id} | {date_str}] {snippet}")
+
+    return "\n".join(lines)
