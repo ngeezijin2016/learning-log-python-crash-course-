@@ -31,6 +31,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 8px 0;
+    gap: 16px;
   }
 
   .setting-item-stack p {
@@ -51,6 +52,7 @@
     display: inline-block;
     width: 44px;
     height: 22px;
+    flex-shrink: 0;
   }
 
   .fluent-toggle input {
@@ -98,10 +100,114 @@
     font-weight: 600;
     cursor: pointer;
     transition: background-color 0.2s;
+    flex-shrink: 0;
   }
 
-  .btn-danger:hover {
+  .btn-danger:hover:not(:disabled) {
     background-color: #a80000;
+  }
+
+  .btn-danger:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-outline-danger {
+    background-color: transparent;
+    color: #d13438;
+    border: 1px solid #d13438;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+    flex-shrink: 0;
+  }
+
+  .btn-outline-danger:hover {
+    background-color: #d13438;
+    color: white;
+  }
+
+  .btn-secondary {
+    background-color: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--card-border);
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .btn-secondary:hover {
+    background-color: rgba(128, 128, 128, 0.15);
+  }
+
+  /* Fluent Delete Modal */
+  .fluent-modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .fluent-modal-backdrop.is-open {
+    display: flex;
+  }
+
+  .fluent-modal {
+    width: 100%;
+    max-width: 440px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    border: 1px solid #d13438;
+    border-radius: 10px;
+    padding: 22px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+
+  .fluent-modal h4 {
+    margin: 0 0 8px 0;
+    font-size: 18px;
+    color: #d13438;
+  }
+
+  .fluent-modal p {
+    margin: 0 0 14px 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+
+  .fluent-modal label {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+
+  .fluent-modal input[type="text"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--card-border);
+    background: rgba(0, 0, 0, 0.2);
+    color: var(--text-primary);
+    font-size: 14px;
+    margin-bottom: 16px;
+  }
+
+  .fluent-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
   }
 </style>
 
@@ -163,10 +269,49 @@
           <button type="submit" class="btn-danger">Log Out</button>
         </form>
       </div>
+
+      <div class="setting-item" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--card-border);">
+        <div>
+          <strong>Delete Account</strong>
+          <p style="font-size: 12px; color: var(--text-secondary); margin: 2px 0 0 0;">
+            Permanently delete your account, topics, study spaces, and AI summaries.
+          </p>
+        </div>
+        <button type="button" class="btn-outline-danger" id="open-delete-modal-btn">
+          Delete Account
+        </button>
+      </div>
     </div>
 
   </div>
 
+</div>
+
+<!-- Delete Account Confirmation Modal -->
+<div class="fluent-modal-backdrop" id="delete-account-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+  <div class="fluent-modal">
+    <h4 id="delete-modal-title">Delete Account Permanently</h4>
+    <p>
+      This action cannot be undone. It will permanently remove <strong>{{ user.username }}</strong>
+      and all associated data from the database.
+    </p>
+    <form method="post" action="{% url 'learning_logs:delete_account' %}" id="delete-account-form">
+      {% csrf_token %}
+      <label for="confirm-delete-input">Type <strong>DELETE</strong> to confirm:</label>
+      <input
+        type="text"
+        id="confirm-delete-input"
+        name="confirm_delete"
+        autocomplete="off"
+        placeholder="DELETE"
+        required
+      >
+      <div class="fluent-modal-actions">
+        <button type="button" class="btn-secondary" id="cancel-delete-btn">Cancel</button>
+        <button type="submit" class="btn-danger" id="confirm-delete-btn" disabled>Permanently Delete</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <script>
@@ -179,6 +324,46 @@
     const aiEnabled = document.documentElement.getAttribute('data-ai-enabled') !== 'false';
     const aiToggle = document.getElementById('settings-ai-toggle');
     if (aiToggle) aiToggle.checked = aiEnabled;
+
+    // Delete account modal controls
+    const modal = document.getElementById('delete-account-modal');
+    const openBtn = document.getElementById('open-delete-modal-btn');
+    const cancelBtn = document.getElementById('cancel-delete-btn');
+    const input = document.getElementById('confirm-delete-input');
+    const confirmBtn = document.getElementById('confirm-delete-btn');
+
+    if (!modal || !openBtn || !cancelBtn || !input || !confirmBtn) return;
+
+    const syncConfirmButton = () => {
+      confirmBtn.disabled = input.value.trim() !== 'DELETE';
+    };
+
+    const openModal = () => {
+      input.value = '';
+      syncConfirmButton();
+      modal.classList.add('is-open');
+      input.focus();
+    };
+
+    const closeModal = () => {
+      modal.classList.remove('is-open');
+      input.value = '';
+      syncConfirmButton();
+    };
+
+    openBtn.addEventListener('click', openModal);
+    cancelBtn.addEventListener('click', closeModal);
+    input.addEventListener('input', syncConfirmButton);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+        closeModal();
+      }
+    });
   });
 </script>
 {% endblock content %}

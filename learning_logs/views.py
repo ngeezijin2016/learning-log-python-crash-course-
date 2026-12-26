@@ -34,6 +34,40 @@ from .ai_summarizer import (
     stream_prompt_summary,
 )
 
+from django.contrib import messages
+from django.contrib.auth import get_user_model, logout
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
+
+User = get_user_model()
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def delete_account(request):
+    if request.method == "GET":
+        # Optional fallback if someone hits the URL directly
+        return redirect("learning_logs:settings")
+
+    confirm_text = request.POST.get("confirm_delete", "").strip()
+    if confirm_text != "DELETE":
+        messages.error(request, "You must type DELETE exactly to confirm account deletion.")
+        return redirect("learning_logs:settings")
+
+    user = request.user
+
+    with transaction.atomic():
+        # If you have non-cascade models (e.g., audit logs, files in object storage),
+        # clean them up here before deleting the user.
+        user_to_delete = User.objects.select_for_update().get(pk=user.pk)
+        logout(request)
+        user_to_delete.delete()
+
+    messages.success(request, "Your account and all associated data have been permanently deleted.")
+    return redirect("learning_logs:index")
+
 @login_required
 def ai_tree_data(request):
     raw_prompt = request.GET.get("prompt", "")
