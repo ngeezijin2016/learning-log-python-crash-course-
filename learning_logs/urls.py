@@ -28,5 +28,4 @@ urlpatterns = [
     path("spaces/<int:space_id>/topics/", views.space_create_topic, name="space_create_topic"),
     path("spaces/<int:space_id>/overwatch/", views.space_overwatch_check, name="space_overwatch_check"),
     path("spaces/<int:space_id>/delete/", views.space_delete, name="space_delete"),
-    path("spaces/", views.spaces_list, name="spaces_list")
 ]

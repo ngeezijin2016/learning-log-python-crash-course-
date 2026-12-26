@@ -50,3 +50,17 @@ class TopicOwnershipTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
         self.assertTrue(Entry.objects.filter(pk=self.entry.id).exists())
+
+
+class DashboardViewTests(TestCase):
+    def test_dashboard_renders_for_authenticated_user(self):
+        user_model = get_user_model()
+        user = user_model.objects.create_user(
+            username='dashboard-user', password='test-password'
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('learning_logs:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Learning Log Dashboard')
