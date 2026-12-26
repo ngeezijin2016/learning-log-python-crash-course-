@@ -50,26 +50,92 @@
     background: var(--accent-color);
     color: #ffffff;
   }
-  .dash-space-btn {
-    border: 1px solid rgba(15, 108, 189, 0.35);
-    background: var(--accent-color);
-    color: #ffffff;
+
+  /* Fluent Design 3 Liquid Glass Switch -> /spaces/ */
+  .f3-spaces-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 12px 5px 7px;
     border-radius: 999px;
-    padding: 7px 16px;
+    text-decoration: none;
+    color: inherit;
+    overflow: hidden;
+    background:
+      linear-gradient(135deg, rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.16)),
+      radial-gradient(circle at 18% 20%, rgba(71, 158, 245, 0.34), transparent 65%);
+    border: 1px solid rgba(255, 255, 255, 0.52);
+    box-shadow:
+      0 8px 24px rgba(15, 23, 42, 0.12),
+      inset 0 1px 1px rgba(255, 255, 255, 0.85),
+      inset 0 -1px 2px rgba(15, 108, 189, 0.22);
+    backdrop-filter: blur(22px) saturate(185%);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+  }
+  body.dark-mode .f3-spaces-switch,
+  [data-theme="dark"] .f3-spaces-switch {
+    background:
+      linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04)),
+      radial-gradient(circle at 18% 20%, rgba(71, 158, 245, 0.35), transparent 65%);
+    border-color: rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.38),
+      inset 0 1px 1px rgba(255, 255, 255, 0.28),
+      inset 0 -1px 2px rgba(71, 158, 245, 0.25);
+  }
+  .f3-spaces-switch::before {
+    content: "";
+    position: absolute;
+    inset: -40% -20%;
+    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
+    transform: translateX(-120%);
+    transition: transform 0.65s ease;
+    pointer-events: none;
+  }
+  .f3-spaces-switch:hover {
+    transform: translateY(-1px) scale(1.02);
+    border-color: rgba(71, 158, 245, 0.72);
+    box-shadow:
+      0 12px 28px rgba(15, 108, 189, 0.24),
+      inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  }
+  .f3-spaces-switch:hover::before {
+    transform: translateX(120%);
+  }
+  .f3-spaces-switch:active {
+    transform: scale(0.97);
+  }
+  .f3-switch-track {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(15, 108, 189, 0.85), rgba(79, 70, 229, 0.85));
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25), 0 0 12px rgba(71, 158, 245, 0.35);
+    flex-shrink: 0;
+  }
+  .f3-switch-thumb {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, #ffffff, rgba(240, 248, 255, 0.88));
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), inset 0 1px 1px #ffffff;
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .f3-spaces-switch.is-navigating .f3-switch-thumb {
+    transform: translateX(-18px) scale(1.08);
+  }
+  .f3-switch-label {
     font-size: 0.88rem;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    transition: opacity 0.15s ease, transform 0.15s ease;
+    font-weight: 700;
+    letter-spacing: 0.01em;
   }
-  .dash-space-btn:hover:not(:disabled) {
-    opacity: 0.92;
-    transform: translateY(-1px);
-  }
-  .dash-space-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+
   .dash-stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -101,36 +167,23 @@
     font-size: 0.82rem;
     color: var(--text-secondary);
   }
-  .dash-toast-stack {
-    position: fixed;
-    right: 18px;
-    bottom: 18px;
-    z-index: 2000;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    max-width: 340px;
-  }
-  .dash-toast {
-    background: var(--card-bg);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid var(--card-border);
-    border-left: 4px solid var(--accent-color);
-    border-radius: 12px;
-    padding: 11px 14px;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
-    font-size: 0.88rem;
-  }
 </style>
 
 <div class="dash-wrap">
   <div class="dash-header">
     <h2>Learning Log Dashboard</h2>
     <div class="dash-controls">
-      <button type="button" class="dash-space-btn" id="dashboard-start-space-btn">
-        + Start Space
-      </button>
+      <a href="{% url 'learning_logs:spaces_list' %}"
+         class="f3-spaces-switch"
+         id="dashboard-spaces-switch"
+         role="switch"
+         aria-checked="false"
+         aria-label="Open Study Spaces">
+        <span class="f3-switch-track" aria-hidden="true">
+          <span class="f3-switch-thumb"></span>
+        </span>
+        <span class="f3-switch-label">Spaces</span>
+      </a>
 
       <div class="dash-toggle" role="group" aria-label="Timeframe">
         <a href="{% url 'learning_logs:dashboard' %}?period=weekly"
@@ -176,31 +229,14 @@
   </div>
 </div>
 
-<div class="dash-toast-stack" id="dash-toast-stack" aria-live="polite"></div>
-
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script>
   const initialPeriod = "{{ period|default:'weekly' }}";
-  const spaceStartUrl = "{% url 'learning_logs:space_start' %}";
   let currentPeriod = initialPeriod;
   let currentMode = "2d";
   let latestData = null;
   let chart2d = null;
-
-  function getCsrfToken() {
-    const match = (document.cookie || "").match(/(?:^|;\s*)csrftoken=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : "";
-  }
-
-  function showDashToast(title, message) {
-    const stack = document.getElementById("dash-toast-stack");
-    const el = document.createElement("div");
-    el.className = "dash-toast";
-    el.innerHTML = `<strong>${title}</strong><div style="margin-top:3px;opacity:0.85;">${message}</div>`;
-    stack.appendChild(el);
-    setTimeout(() => el.remove(), 4500);
-  }
 
   function isDarkTheme() {
     return document.documentElement.getAttribute("data-theme") === "dark";
@@ -321,27 +357,14 @@
     }
   }
 
-  document.getElementById("dashboard-start-space-btn").addEventListener("click", async function () {
-    const btn = this;
-    btn.disabled = true;
-    try {
-      const res = await fetch(spaceStartUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": getCsrfToken()
-        },
-        body: JSON.stringify({ title: "Surge Study Space" })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || "Could not create space.");
-      }
-      window.location.href = data.url;
-    } catch (err) {
-      showDashToast("Study Space Error", err.message || "Request failed.");
-      btn.disabled = false;
-    }
+  const spacesSwitch = document.getElementById("dashboard-spaces-switch");
+  spacesSwitch?.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    spacesSwitch.classList.add("is-navigating");
+    spacesSwitch.setAttribute("aria-checked", "true");
+    const target = spacesSwitch.href;
+    setTimeout(() => { window.location.href = target; }, 140);
   });
 
   document.getElementById("mode2dBtn").addEventListener("click", () => {
@@ -377,5 +400,136 @@
   });
 
   loadData(currentPeriod);
+</script>
+{% endblock content %}
+```[cite: 11]
+
+### 2. `learning_logs/templates/learning_logs/spaces.html` (New Space Lives Here)
+```html
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<style>
+  .sp-wrap { max-width: 960px; margin: 28px auto 96px; padding: 0 16px; display: flex; flex-direction: column; gap: 16px; }
+  .sp-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  .sp-glass {
+    background: linear-gradient(135deg, rgba(255,255,255,0.72), rgba(255,255,255,0.42));
+    border: 1px solid rgba(255,255,255,0.55);
+    border-radius: 18px;
+    padding: 18px 20px;
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255,255,255,0.8);
+  }
+  body.dark-mode .sp-glass, [data-theme="dark"] .sp-glass {
+    background: linear-gradient(135deg, rgba(36,40,52,0.78), rgba(24,27,36,0.58));
+    border-color: rgba(255,255,255,0.16);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.14);
+  }
+  .sp-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .sp-input {
+    flex: 1 1 220px;
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 9px 12px;
+    background: var(--card-bg);
+    color: inherit;
+  }
+  .sp-btn {
+    border: 0;
+    border-radius: 12px;
+    padding: 9px 16px;
+    font-weight: 600;
+    cursor: pointer;
+    background: linear-gradient(135deg, #0f6cbd, #4f46e5);
+    color: #fff;
+  }
+  .sp-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    backdrop-filter: blur(16px);
+  }
+  .sp-del-btn {
+    border: 1px solid rgba(220, 38, 38, 0.4);
+    background: rgba(220, 38, 38, 0.1);
+    color: #dc2626;
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+</style>
+
+<div class="sp-wrap">
+  <div class="sp-top">
+    <h2 style="margin:0;">Study Spaces</h2>
+    <a href="{% url 'learning_logs:dashboard' %}" style="text-decoration:none;font-weight:600;">← Dashboard</a>
+  </div>
+
+  <form id="new-space-form" class="sp-glass sp-row">
+    <input id="new-space-title" class="sp-input" placeholder="New space name (e.g. Calculus Surge)..." required>
+    <input id="new-space-pomo" type="number" min="1" max="180" value="25" class="sp-input" style="max-width:96px;" aria-label="Pomodoro minutes">
+    <button type="submit" class="sp-btn">+ New Space</button>
+  </form>
+
+  <div id="spaces-list" style="display:flex;flex-direction:column;gap:10px;">
+    {% for s in spaces %}
+      <div class="sp-card" data-space-card="{{ s.id }}">
+        <div>
+          <a href="{% url 'learning_logs:space_detail' s.id %}" style="font-weight:700;text-decoration:none;">{{ s.title }}</a>
+          <div style="font-size:0.84rem;opacity:0.75;">
+            Pomodoro: {{ s.pomodoro_minutes }}m · Overwatch: {{ s.overwatch_enabled|yesno:"On,Off" }}
+          </div>
+        </div>
+        <div class="sp-row">
+          <a href="{% url 'learning_logs:space_detail' s.id %}" style="text-decoration:none;font-weight:600;">Open</a>
+          <button type="button" class="sp-del-btn" data-delete-space="{{ s.id }}">Delete</button>
+        </div>
+      </div>
+    {% empty %}
+      <div class="sp-glass" style="opacity:0.8;">No spaces yet—create one above to start an isolated venv study session.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<script>
+(function () {
+  const startUrl = "{% url 'learning_logs:space_start' %}";
+  function csrf() {
+    const m = (document.cookie || "").match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+
+  document.getElementById("new-space-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = document.getElementById("new-space-title").value.trim();
+    const pomodoro_minutes = Number(document.getElementById("new-space-pomo").value || 25);
+    if (!title) return;
+    const r = await fetch(startUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+      body: JSON.stringify({ title, pomodoro_minutes }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.url) window.location.href = d.url;
+  });
+
+  document.querySelectorAll("[data-delete-space]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-delete-space");
+      if (!window.confirm("Delete this study space? Your topics stay intact.")) return;
+      const r = await fetch(`/spaces/${id}/delete/`, {
+        method: "POST",
+        headers: { "X-CSRFToken": csrf() },
+      });
+      if (r.ok) document.querySelector(`[data-space-card="${id}"]`)?.remove();
+    });
+  });
+})();
 </script>
 {% endblock content %}

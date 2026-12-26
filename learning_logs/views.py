@@ -392,3 +392,10 @@ def space_overwatch_check(request, space_id):
         title=data.get("title", ""),
     )
     return JsonResponse(verdict)
+
+@login_required
+@require_POST
+def space_delete(request, space_id):
+    space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
+    space.delete()
+    return JsonResponse({"status": "deleted", "id": space_id})
