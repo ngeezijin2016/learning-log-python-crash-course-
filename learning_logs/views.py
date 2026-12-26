@@ -25,6 +25,30 @@ from .dashboard import collect_dashboard_payload, plot_topic_entry
 from .models import AISummaryRun, Topic, Entry
 from .forms import TopicForm, EntryForm
 
+from .ai_summarizer import (
+    MAX_SESSION_MESSAGES,
+    build_logs_tree_graph,
+    get_mention_candidates,
+    parse_mentions_from_prompt,
+    save_topic_from_ai,
+    stream_prompt_summary,
+)
+
+@login_required
+def ai_tree_data(request):
+    raw_prompt = request.GET.get("prompt", "")
+    topic_id = request.GET.get("topic_id") or None
+    entry_id = request.GET.get("entry_id") or None
+    _, resolved_topic_id, resolved_entry_id = parse_mentions_from_prompt(
+        raw_prompt, topic_id=topic_id, entry_id=entry_id
+    )
+    payload = build_logs_tree_graph(
+        request.user,
+        topic_id=resolved_topic_id,
+        entry_id=resolved_entry_id,
+    )
+    return JsonResponse(payload)
+
 
 @login_required
 def dashboard_data(request):

@@ -4,7 +4,7 @@
 {% block content %}
 <style>
   .ai-wrap {
-    max-width: 780px;
+    max-width: 860px;
     margin: 28px auto 190px;
     padding: 0 16px;
   }
@@ -149,6 +149,138 @@
     font-weight: 500;
   }
 
+  /* Liquid-glass /tree switcher & orbital graph */
+  .tree-panel {
+    display: none;
+    margin-top: 14px;
+    border-radius: 16px;
+    padding: 14px 16px;
+    border: 1px solid rgba(144, 200, 255, 0.28);
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.25)),
+      radial-gradient(circle at 18% 15%, rgba(71, 158, 245, 0.2), transparent 65%);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+  }
+  body.dark-mode .tree-panel,
+  [data-theme="dark"] .tree-panel {
+    background:
+      linear-gradient(145deg, rgba(16, 24, 40, 0.88), rgba(10, 15, 26, 0.82)),
+      radial-gradient(circle at 18% 15%, rgba(71, 158, 245, 0.24), transparent 65%);
+    border-color: rgba(144, 200, 255, 0.22);
+  }
+  .tree-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .tree-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    gap: 4px;
+    border: 1px solid rgba(144, 200, 255, 0.35);
+    background: rgba(15, 23, 42, 0.08);
+  }
+  [data-theme="dark"] .tree-switch {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .tree-mode-btn {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tree-mode-btn.active {
+    background: linear-gradient(135deg, #0f6cbd, #4f46e5);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(15, 108, 189, 0.32);
+  }
+  .tree-copy-btn {
+    border: 1px solid rgba(128, 128, 128, 0.32);
+    background: transparent;
+    color: inherit;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tree-ascii {
+    margin: 0;
+    padding: 14px;
+    border-radius: 12px;
+    background: rgba(2, 6, 23, 0.88);
+    color: #e2e8f0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .tree-canvas-wrap {
+    position: relative;
+    display: none;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(144, 200, 255, 0.2);
+    background: radial-gradient(circle at 50% 45%, #111c33, #070b14 78%);
+  }
+  .tree-canvas {
+    display: block;
+    width: 100%;
+    height: 430px;
+    cursor: grab;
+  }
+  .tree-canvas.dragging {
+    cursor: grabbing;
+  }
+  .tree-legend {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    pointer-events: none;
+  }
+  .tree-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .tree-inspector {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.82rem;
+    opacity: 0.9;
+  }
+  .tree-open-link {
+    color: #479ef5;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
   /* Save-as-Topic bar on completed turn cards */
   .ai-turn-actions {
     display: none;
@@ -202,7 +334,7 @@
     left: 50%;
     bottom: 16px;
     transform: translateX(-50%);
-    width: min(780px, calc(100% - 24px));
+    width: min(860px, calc(100% - 24px));
     z-index: 1040;
     display: flex;
     flex-direction: column;
@@ -461,7 +593,7 @@
         type="text"
         id="ai-prompt-input"
         class="ai-prompt-input"
-        placeholder="Ask AI or type @ to pick a topic or entry..."
+        placeholder="Ask AI, type /tree, or @topic/@entry..."
         aria-label="AI Prompt"
       />
       <label class="ai-mode-control" title="Choose Auto, Normal, or Study mode">
@@ -510,6 +642,7 @@
   const mentionsUrl = "{% url 'learning_logs:ai_mentions' %}";
   const baseStreamUrl = "{% url 'learning_logs:ai_summary_stream' %}";
   const saveTopicUrl = "{% url 'learning_logs:ai_save_topic' %}";
+  const treeDataUrl = "{% url 'learning_logs:ai_tree_data' %}";
 
   let activeSource = null;
   let mentionItems = [];
@@ -519,6 +652,7 @@
   function formatModeLabel(mode) {
     if (mode === 'study') return 'Study';
     if (mode === 'normal') return 'Normal';
+    if (mode === 'tree') return 'Tree';
     return 'Auto';
   }
 
@@ -607,6 +741,219 @@
     return (firstLine || 'AI Learning Summary').slice(0, 120);
   }
 
+  function mountOrbitalGraph(canvas, data, onSelectNode) {
+    const ctx = canvas.getContext('2d');
+    const width = canvas.clientWidth || 780;
+    const height = canvas.clientHeight || 430;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const palette = {
+      root: '#38bdf8',
+      space: '#a855f7',
+      topic: '#2dd4bf',
+      entry: '#60a5fa',
+    };
+
+    const nodes = (data.nodes || []).map((n, i) => {
+      const angle = (i / Math.max(1, data.nodes.length)) * Math.PI * 2;
+      const radius = n.kind === 'root' ? 0 : n.kind === 'space' ? 115 : n.kind === 'topic' ? 165 : 230;
+      return {
+        ...n,
+        x: width / 2 + Math.cos(angle) * radius + (Math.random() - 0.5) * 24,
+        y: height / 2 + Math.sin(angle) * radius + (Math.random() - 0.5) * 24,
+        vx: 0,
+        vy: 0,
+        r: n.kind === 'root' ? 13 : n.kind === 'space' ? 10 : n.kind === 'topic' ? 8.5 : 5.5,
+      };
+    });
+
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    const edges = (data.edges || [])
+      .map((e) => ({ ...e, a: nodeMap.get(e.source), b: nodeMap.get(e.target) }))
+      .filter((e) => e.a && e.b);
+
+    let panX = 0;
+    let panY = 0;
+    let zoom = 1;
+    let hovered = null;
+    let dragged = null;
+    let panning = false;
+    let lastPointer = { x: 0, y: 0 };
+    let rafId = null;
+    let ticks = 0;
+
+    function toWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left - width / 2 - panX) / zoom + width / 2,
+        y: (clientY - rect.top - height / 2 - panY) / zoom + height / 2,
+      };
+    }
+
+    function hitNode(wx, wy) {
+      for (let i = nodes.length - 1; i >= 0; i -= 1) {
+        const n = nodes[i];
+        const dx = wx - n.x;
+        const dy = wy - n.y;
+        if (dx * dx + dy * dy <= (n.r + 5) * (n.r + 5)) return n;
+      }
+      return null;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const pt = toWorld(e.clientX, e.clientY);
+      const hit = hitNode(pt.x, pt.y);
+      lastPointer = { x: e.clientX, y: e.clientY };
+      if (hit) {
+        dragged = hit;
+        onSelectNode(hit);
+      } else {
+        panning = true;
+        canvas.classList.add('dragging');
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (dragged) {
+        const pt = toWorld(e.clientX, e.clientY);
+        dragged.x = pt.x;
+        dragged.y = pt.y;
+        dragged.vx = 0;
+        dragged.vy = 0;
+        return;
+      }
+      if (panning) {
+        panX += e.clientX - lastPointer.x;
+        panY += e.clientY - lastPointer.y;
+        lastPointer = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      const pt = toWorld(e.clientX, e.clientY);
+      hovered = hitNode(pt.x, pt.y);
+      canvas.style.cursor = hovered ? 'pointer' : 'grab';
+    });
+
+    window.addEventListener('pointerup', () => {
+      dragged = null;
+      panning = false;
+      canvas.classList.remove('dragging');
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      zoom = Math.max(0.45, Math.min(2.4, zoom * factor));
+    }, { passive: false });
+
+    function stepPhysics() {
+      if (ticks > 260 && !dragged) return;
+      ticks += 1;
+
+      // Soft orbital/repulsion forces
+      for (let i = 0; i < nodes.length; i += 1) {
+        const a = nodes[i];
+        if (a.kind === 'root' && !dragged) {
+          a.x += (width / 2 - a.x) * 0.08;
+          a.y += (height / 2 - a.y) * 0.08;
+        }
+        for (let j = i + 1; j < nodes.length; j += 1) {
+          const b = nodes[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const distSq = dx * dx + dy * dy + 16;
+          const repel = 1800 / distSq;
+          const dist = Math.sqrt(distSq);
+          const nx = dx / dist;
+          const ny = dy / dist;
+          if (a !== dragged) { a.vx -= nx * repel * 0.04; a.vy -= ny * repel * 0.04; }
+          if (b !== dragged) { b.vx += nx * repel * 0.04; b.vy += ny * repel * 0.04; }
+        }
+      }
+
+      for (const e of edges) {
+        const targetLen = e.kind === 'space' ? 120 : 88;
+        const dx = e.b.x - e.a.x;
+        const dy = e.b.y - e.a.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const pull = (dist - targetLen) * 0.012;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        if (e.a !== dragged) { e.a.vx += nx * pull; e.a.vy += ny * pull; }
+        if (e.b !== dragged) { e.b.vx -= nx * pull; e.b.vy -= ny * pull; }
+      }
+
+      for (const n of nodes) {
+        if (n === dragged) continue;
+        n.vx *= 0.82;
+        n.vy *= 0.82;
+        n.x += n.vx;
+        n.y += n.vy;
+      }
+    }
+
+    function draw() {
+      stepPhysics();
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.save();
+      ctx.translate(width / 2 + panX, height / 2 + panY);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-width / 2, -height / 2);
+
+      // Subtle orbit rings
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      for (const ringR of [115, 175, 240]) {
+        ctx.beginPath();
+        ctx.arc(width / 2, height / 2, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Edges
+      for (const e of edges) {
+        ctx.strokeStyle = e.kind === 'space'
+          ? 'rgba(168, 85, 247, 0.45)'
+          : 'rgba(148, 163, 184, 0.34)';
+        ctx.lineWidth = e.kind === 'space' ? 1.8 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(e.a.x, e.a.y);
+        ctx.lineTo(e.b.x, e.b.y);
+        ctx.stroke();
+      }
+
+      // Nodes
+      for (const n of nodes) {
+        const color = palette[n.kind] || '#60a5fa';
+        const isHot = hovered === n || dragged === n;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r + (isHot ? 3 : 0), 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = isHot ? 16 : 8;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        if (n.kind !== 'entry' || isHot) {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = n.kind === 'root' ? '600 12px Segoe UI, sans-serif' : '500 11px Segoe UI, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(n.label.slice(0, 26), n.x, n.y + n.r + 14);
+        }
+      }
+
+      ctx.restore();
+      rafId = requestAnimationFrame(draw);
+    }
+
+    draw();
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }
+
   function createTurnCard(promptLabel, mode = 'auto') {
     turnCounter += 1;
     const card = document.createElement('section');
@@ -635,6 +982,32 @@
         <div class="ai-thinking-content"></div>
       </details>
       <div class="ai-output"></div>
+      <div class="tree-panel">
+        <div class="tree-toolbar">
+          <strong>Knowledge Tree</strong>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="tree-switch" role="group" aria-label="Tree visualization mode">
+              <button type="button" class="tree-mode-btn active" data-tree-mode="ascii">ASCII</button>
+              <button type="button" class="tree-mode-btn" data-tree-mode="graph">Orbital Graph</button>
+            </div>
+            <button type="button" class="tree-copy-btn">Copy</button>
+          </div>
+        </div>
+        <pre class="tree-ascii"></pre>
+        <div class="tree-canvas-wrap">
+          <div class="tree-legend">
+            <span><i style="background:#38bdf8;"></i>Root</span>
+            <span><i style="background:#a855f7;"></i>Space</span>
+            <span><i style="background:#2dd4bf;"></i>Topic</span>
+            <span><i style="background:#60a5fa;"></i>Entry</span>
+          </div>
+          <canvas class="tree-canvas"></canvas>
+        </div>
+        <div class="tree-inspector">
+          <span class="tree-node-info">Drag nodes to orbit · Scroll to zoom · Click a node to inspect</span>
+          <a class="tree-open-link" href="/topics/" style="display:none;">Open →</a>
+        </div>
+      </div>
       <div class="ai-turn-actions">
         <button type="button" class="ai-save-topic-btn">Save as Topic</button>
         <span class="ai-save-status" aria-live="polite"></span>
@@ -646,7 +1019,45 @@
     const saveBtnEl = card.querySelector('.ai-save-topic-btn');
     const saveStatusEl = card.querySelector('.ai-save-status');
 
+    const treePanel = card.querySelector('.tree-panel');
+    const treeAscii = card.querySelector('.tree-ascii');
+    const treeCanvasWrap = card.querySelector('.tree-canvas-wrap');
+    const treeCanvas = card.querySelector('.tree-canvas');
+    const treeCopyBtn = card.querySelector('.tree-copy-btn');
+    const treeNodeInfo = card.querySelector('.tree-node-info');
+    const treeOpenLink = card.querySelector('.tree-open-link');
+    const modeButtons = card.querySelectorAll('[data-tree-mode]');
+
     let latestRawText = '';
+    let treeGraphData = null;
+    let unmountGraph = null;
+
+    treeCopyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(treeAscii.textContent || '');
+        treeCopyBtn.textContent = 'Copied';
+        setTimeout(() => { treeCopyBtn.textContent = 'Copy'; }, 1400);
+      } catch (_) {}
+    });
+
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetMode = btn.getAttribute('data-tree-mode');
+        modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+        const showGraph = targetMode === 'graph';
+        treeAscii.style.display = showGraph ? 'none' : 'block';
+        treeCanvasWrap.style.display = showGraph ? 'block' : 'none';
+        if (showGraph && treeGraphData && !unmountGraph) {
+          unmountGraph = mountOrbitalGraph(treeCanvas, treeGraphData, (node) => {
+            treeNodeInfo.textContent = `${node.kind.toUpperCase()}: ${node.full_text || node.label}`;
+            if (node.url) {
+              treeOpenLink.href = node.url;
+              treeOpenLink.style.display = 'inline';
+            }
+          });
+        }
+      });
+    });
 
     saveBtnEl.addEventListener('click', async function () {
       const contentToSave = (latestRawText || '').trim();
@@ -713,6 +1124,12 @@
           actionsEl.style.display = 'flex';
         }
       },
+      renderTreePanel(payload) {
+        treeGraphData = payload;
+        treeAscii.textContent = payload.ascii || '';
+        card.querySelector('.ai-steps').style.display = 'none';
+        treePanel.style.display = 'block';
+      },
       setStep(activeNum, customText) {
         card.querySelectorAll('.ai-step').forEach((el) => {
           const num = Number(el.getAttribute('data-step'));
@@ -734,6 +1151,44 @@
         });
       },
     };
+  }
+
+  async function openTreeView(promptVal, tempVal) {
+    if (activeSource) {
+      activeSource.close();
+      activeSource = null;
+    }
+    updatePromptPill(promptVal, 'tree');
+    const turn = createTurnCard(promptVal, 'tree');
+    sendBtnEl.disabled = true;
+    updateTelemetry({
+      layer: 0,
+      totalLayers: 32,
+      mode: 'tree',
+      temperature: tempVal,
+      predictingWord: '—',
+      status: 'Loading tree',
+    });
+
+    try {
+      const resp = await fetch(`${treeDataUrl}?prompt=${encodeURIComponent(promptVal)}`);
+      const payload = await resp.json();
+      if (!resp.ok) throw new Error(payload.error || 'Could not load tree.');
+      turn.renderTreePanel(payload);
+      updateTelemetry({
+        layer: 32,
+        totalLayers: 32,
+        mode: 'tree',
+        temperature: tempVal,
+        predictingWord: '—',
+        status: 'Tree ready',
+      });
+    } catch (err) {
+      turn.outputEl.innerHTML = `<p class="ai-error">${escapeHtml(err.message)}</p>`;
+      updateTelemetry({ mode: 'tree', status: 'Error' });
+    } finally {
+      sendBtnEl.disabled = false;
+    }
   }
 
   function getActiveAtQuery() {
@@ -927,6 +1382,12 @@
     const tempVal = Math.max(0, Math.min(2, parseFloat(tempInputEl.value) || 0.7));
     tempInputEl.value = tempVal.toFixed(1);
     hideMentionPopup();
+
+    if (/^\/tree(?:\s+.*)?$/i.test(promptVal)) {
+      inputEl.value = '';
+      await openTreeView(promptVal, tempVal);
+      return;
+    }
 
     const startSpaceMatch = promptVal.match(/^\/start(?:\s+space)?(?:\s+(.*))?$/i);
     if (startSpaceMatch) {

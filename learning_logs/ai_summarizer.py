@@ -550,3 +550,94 @@ def build_logs_tree(user, topic_id=None, entry_id=None) -> str:
             lines.append(f"{child_pad}{e_prefix}[#{entry.id} | {date_str}] {snippet}")
 
     return "\n".join(lines)
+
+
+def build_logs_tree_graph(user, topic_id=None, entry_id=None) -> dict:
+    """Returns {'ascii': str, 'nodes': list[dict], 'edges': list[dict]} for /tree."""
+    ascii_tree = build_logs_tree(user, topic_id=topic_id, entry_id=entry_id)
+    nodes = [
+        {
+            "id": "root",
+            "label": f"LearningLogs ({user.username})",
+            "kind": "root",
+            "url": "/topics/",
+        }
+    ]
+    edges = []
+    seen_spaces = set()
+
+    if entry_id:
+        entry = (
+            Entry.objects.filter(id=entry_id, topic__owner=user)
+            .select_related("topic", "topic__space")
+            .first()
+        )
+        if entry:
+            t_id = f"topic-{entry.topic.id}"
+            nodes.append({
+                "id": t_id,
+                "label": entry.topic.text,
+                "kind": "topic",
+                "url": f"/topics/{entry.topic.id}/",
+                "entries_count": entry.topic.entry_set.count(),
+            })
+            edges.append({"source": "root", "target": t_id, "kind": "hierarchy"})
+            snippet = " ".join(entry.text.split())
+            nodes.append({
+                "id": f"entry-{entry.id}",
+                "label": snippet[:64] or f"Entry #{entry.id}",
+                "full_text": snippet,
+                "kind": "entry",
+                "url": f"/topics/{entry.topic.id}/",
+                "date": entry.date_added.strftime("%Y-%m-%d"),
+            })
+            edges.append({"source": t_id, "target": f"entry-{entry.id}", "kind": "hierarchy"})
+        return {"ascii": ascii_tree, "nodes": nodes, "edges": edges}
+
+    topics_qs = (
+        Topic.objects.filter(owner=user)
+        .prefetch_related("entry_set")
+        .order_by("date_added")
+    )
+    if topic_id:
+        topics_qs = topics_qs.filter(id=topic_id)
+
+    for topic in topics_qs:
+        t_id = f"topic-{topic.id}"
+        entries = list(topic.entry_set.all())
+        nodes.append({
+            "id": t_id,
+            "label": topic.text,
+            "kind": "topic",
+            "url": f"/topics/{topic.id}/",
+            "entries_count": len(entries),
+        })
+        edges.append({"source": "root", "target": t_id, "kind": "hierarchy"})
+
+        space = getattr(topic, "space", None)
+        if space is not None:
+            s_id = f"space-{space.id}"
+            if s_id not in seen_spaces:
+                seen_spaces.add(s_id)
+                nodes.append({
+                    "id": s_id,
+                    "label": space.title,
+                    "kind": "space",
+                    "url": f"/spaces/{space.id}/",
+                })
+            edges.append({"source": s_id, "target": t_id, "kind": "space"})
+
+        for entry in entries[:12]:
+            snippet = " ".join(entry.text.split())
+            e_id = f"entry-{entry.id}"
+            nodes.append({
+                "id": e_id,
+                "label": snippet[:54] or f"Entry #{entry.id}",
+                "full_text": snippet,
+                "kind": "entry",
+                "url": f"/topics/{topic.id}/",
+                "date": entry.date_added.strftime("%Y-%m-%d"),
+            })
+            edges.append({"source": t_id, "target": e_id, "kind": "hierarchy"})
+
+    return {"ascii": ascii_tree, "nodes": nodes, "edges": edges}
