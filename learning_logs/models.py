@@ -45,7 +45,8 @@ class AISummaryRun(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"AISummaryRun(user={self.user_id}, tokens={self.tokens_used}, at={self.created_at:%Y-%m-%d %
+        ts = self.created_at.strftime("%Y-%m-%d %H:%M") if self.created_at else "unsaved"
+        return f"AISummaryRun(user={self.user_id}, tokens={self.tokens_used}, at={ts})"
                                                                                   
 class StudySpace(models.Model):
     owner = models.ForeignKey(
