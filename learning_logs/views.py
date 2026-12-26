@@ -5,6 +5,16 @@ from django.views.decorators.http import require_POST
 from django.db.models import Q
 import json
 
+from .models import StudySpace
+from .space import (
+    create_space_topic_and_entry,
+    evaluate_overwatch_signal,
+    parse_start_space_command,
+    pause_pomodoro,
+    rename_space,
+    set_pomodoro,
+)
+
 from .ai_summarizer import (
     MAX_SESSION_MESSAGES,
     get_mention_candidates,
@@ -267,3 +277,118 @@ def search(request):
         'entries': entries_qs,
     }
     return render(request, 'learning_logs/search.html', context)
+
+@login_required
+def spaces_list(request):
+    spaces = StudySpace.objects.filter(owner=request.user)
+    active_space = spaces.first()
+    return render(
+        request,
+        "learning_logs/spaces.html",
+        {"spaces": spaces, "active_space": active_space},
+    )
+
+
+@login_required
+@require_POST
+def space_start(request):
+    try:
+        data = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        data = request.POST
+
+    raw_title = (data.get("title") or "").strip()
+    matched, parsed_title = parse_start_space_command(raw_title)
+    title = parsed_title if matched else (raw_title or "Untitled Study Space")
+
+    space = StudySpace.objects.create(
+        owner=request.user,
+        title=title[:120],
+        pomodoro_minutes=int(data.get("pomodoro_minutes") or 25),
+        overwatch_enabled=bool(data.get("overwatch_enabled", False)),
+    )
+    return JsonResponse(
+        {
+            "id": space.id,
+            "title": space.title,
+            "url": f"/spaces/{space.id}/",
+            "overwatch_enabled": space.overwatch_enabled,
+        },
+        status=201,
+    )
+
+
+@login_required
+def space_detail(request, space_id):
+    space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
+    topics = Topic.objects.filter(owner=request.user, space=space).prefetch_related("entry_set")
+    return render(
+        request,
+        "learning_logs/space_detail.html",
+        {"space": space, "topics": topics},
+    )
+
+
+@login_required
+@require_POST
+def space_update(request, space_id):
+    space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
+    data = json.loads(request.body.decode("utf-8") or "{}")
+
+    if "title" in data:
+        rename_space(space, data["title"])
+    if "overwatch_enabled" in data:
+        space.overwatch_enabled = bool(data["overwatch_enabled"])
+        space.save(update_fields=["overwatch_enabled", "updated_at"])
+    if "overwatch_blocked_domains" in data:
+        space.overwatch_blocked_domains = str(data["overwatch_blocked_domains"])[:1000]
+        space.save(update_fields=["overwatch_blocked_domains", "updated_at"])
+
+    action = data.get("pomodoro_action")
+    if action == "start":
+        set_pomodoro(space, data.get("pomodoro_minutes") or space.pomodoro_minutes)
+    elif action == "pause":
+        pause_pomodoro(space)
+
+    return JsonResponse(
+        {
+            "id": space.id,
+            "title": space.title,
+            "pomodoro_minutes": space.pomodoro_minutes,
+            "pomodoro_ends_at": space.pomodoro_ends_at.isoformat() if space.pomodoro_ends_at else None,
+            "overwatch_enabled": space.overwatch_enabled,
+        }
+    )
+
+
+@login_required
+@require_POST
+def space_create_topic(request, space_id):
+    space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
+    data = json.loads(request.body.decode("utf-8") or "{}")
+    try:
+        topic, entry = create_space_topic_and_entry(
+            user=request.user,
+            space=space,
+            topic_title=data.get("title", ""),
+            entry_text=data.get("entry_text", ""),
+        )
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    return JsonResponse(
+        {"topic_id": topic.id, "topic_text": topic.text, "entry_id": entry.id if entry else None},
+        status=201,
+    )
+
+
+@login_required
+@require_POST
+def space_overwatch_check(request, space_id):
+    space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
+    data = json.loads(request.body.decode("utf-8") or "{}")
+    verdict = evaluate_overwatch_signal(
+        space=space,
+        url=data.get("url", ""),
+        title=data.get("title", ""),
+    )
+    return JsonResponse(verdict)

@@ -21,4 +21,10 @@ urlpatterns = [
     path("ai_summary/save-topic/", views.ai_save_topic, name="ai_save_topic"),
     path('search/', views.search, name='search'),
     path("dashboard/data.json", views.dashboard_data, name="dashboard_data"),
+    path("spaces/", views.spaces_list, name="spaces_list"),
+    path("spaces/start/", views.space_start, name="space_start"),
+    path("spaces/<int:space_id>/", views.space_detail, name="space_detail"),
+    path("spaces/<int:space_id>/update/", views.space_update, name="space_update"),
+    path("spaces/<int:space_id>/topics/", views.space_create_topic, name="space_create_topic"),
+    path("spaces/<int:space_id>/overwatch/", views.space_overwatch_check, name="space_overwatch_check"),
 ]

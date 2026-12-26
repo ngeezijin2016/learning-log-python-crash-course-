@@ -920,13 +920,41 @@
     }
   });
 
-  formEl.addEventListener('submit', function (e) {
+  formEl.addEventListener('submit', async function (e) {
     e.preventDefault();
     const promptVal = inputEl.value.trim();
     const modeVal = modeSelectEl.value || 'auto';
     const tempVal = Math.max(0, Math.min(2, parseFloat(tempInputEl.value) || 0.7));
     tempInputEl.value = tempVal.toFixed(1);
     hideMentionPopup();
+
+    const startSpaceMatch = promptVal.match(/^\/start(?:\s+space)?(?:\s+(.*))?$/i);
+    if (startSpaceMatch) {
+      const title = (startSpaceMatch[1] || 'Untitled Study Space').trim();
+      sendBtnEl.disabled = true;
+      try {
+        const r = await fetch("{% url 'learning_logs:space_start' %}", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: JSON.stringify({ title }),
+        });
+        const created = await r.json().catch(() => ({}));
+        if (!r.ok || !created.url) {
+          throw new Error(created.error || 'Could not start study space.');
+        }
+        inputEl.value = '';
+        window.location.href = created.url;
+        return;
+      } catch (err) {
+        updateTelemetry({ mode: modeVal, temperature: tempVal, status: 'Error' });
+        sendBtnEl.disabled = false;
+        return;
+      }
+    }
+
     startStream({ prompt: promptVal, mode: modeVal, temperature: tempVal });
     inputEl.value = '';
   });

@@ -1,0 +1,276 @@
+{% extends "learning_logs/base.html" %}
+{% block content %}
+<style>
+  :root {
+    --f3-bg: #f3f3f3;
+    --f3-surface: rgba(255, 255, 255, 0.78);
+    --f3-border: rgba(0, 0, 0, 0.09);
+    --f3-accent: #0f6cbd;
+    --f3-radius: 14px;
+  }
+  body.dark-mode, [data-theme="dark"] {
+    --f3-bg: #141416;
+    --f3-surface: rgba(36, 38, 44, 0.82);
+    --f3-border: rgba(255, 255, 255, 0.12);
+    --f3-accent: #479ef5;
+  }
+  .f3-shell {
+    max-width: 1040px;
+    margin: 24px auto 96px;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 860px) { .f3-shell { grid-template-columns: 1fr; } }
+  .f3-card {
+    background: var(--f3-surface);
+    backdrop-filter: blur(24px) saturate(140%);
+    border: 1px solid var(--f3-border);
+    border-radius: var(--f3-radius);
+    padding: 18px 20px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  }
+  .f3-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .f3-input {
+    border: 1px solid var(--f3-border);
+    border-radius: 8px;
+    padding: 8px 11px;
+    background: transparent;
+    color: inherit;
+  }
+  .f3-btn {
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--f3-accent);
+    color: #fff;
+  }
+  .f3-btn-ghost {
+    background: transparent;
+    color: inherit;
+    border: 1px solid var(--f3-border);
+  }
+  .f3-pomo-readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 2.1rem;
+    font-weight: 700;
+    margin: 8px 0 12px;
+  }
+  .f3-toast-stack {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 360px;
+  }
+  .f3-toast {
+    background: var(--f3-surface);
+    backdrop-filter: blur(24px);
+    border: 1px solid var(--f3-border);
+    border-left: 4px solid var(--f3-accent);
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+    font-size: 0.9rem;
+  }
+</style>
+
+<div class="f3-shell">
+  <section class="f3-card" style="grid-column: 1 / -1;">
+    <div class="f3-row" style="justify-content: space-between;">
+      <div class="f3-row">
+        <span style="font-size:0.75rem;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(15,108,189,0.14);color:var(--f3-accent);">
+          ISOLATED VENV SPACE
+        </span>
+        <input id="space-title-input" class="f3-input" value="{{ space.title }}" style="font-size:1.15rem;font-weight:700;min-width:240px;">
+        <button id="rename-space-btn" class="f3-btn f3-btn-ghost" type="button">Rename</button>
+      </div>
+      <a href="{% url 'learning_logs:spaces_list' %}">All Spaces</a>
+    </div>
+  </section>
+
+  <section class="f3-card">
+    <h3>Topics &amp; Entries in This Space</h3>
+    <form id="space-topic-form" class="f3-row" style="margin-bottom:14px;">
+      <input id="space-topic-title" class="f3-input" placeholder="New topic title..." required style="flex:1;">
+      <input id="space-entry-text" class="f3-input" placeholder="Optional first entry..." style="flex:1.4;">
+      <button class="f3-btn" type="submit">Add Topic</button>
+    </form>
+    <div id="space-topics-list">
+      {% for t in topics %}
+        <div style="padding:10px 0;border-top:1px solid var(--f3-border);">
+          <strong><a href="{% url 'learning_logs:topic' t.id %}">{{ t.text }}</a></strong>
+          <div style="font-size:0.85rem;opacity:0.8;">{{ t.entry_set.count }} entry(ies)</div>
+        </div>
+      {% empty %}
+        <p style="opacity:0.7;">No topics in this space yet.</p>
+      {% endfor %}
+    </div>
+
+    <hr style="border:0;border-top:1px solid var(--f3-border);margin:18px 0;">
+    <h3>Ask AI Inside This Space</h3>
+    <div class="f3-row">
+      <input id="space-ai-prompt" class="f3-input" placeholder="Ask about this space's topics..." style="flex:1;">
+      <button id="space-ai-send" class="f3-btn" type="button">Ask AI</button>
+    </div>
+    <pre id="space-ai-output" style="white-space:pre-wrap;margin-top:12px;font-size:0.9rem;"></pre>
+  </section>
+
+  <aside style="display:flex;flex-direction:column;gap:16px;">
+    <section class="f3-card">
+      <h3>Pomodoro Timer</h3>
+      <div class="f3-pomo-readout" id="pomo-readout">{{ space.pomodoro_minutes }}:00</div>
+      <div class="f3-row">
+        <input id="pomo-minutes-input" type="number" min="1" max="180" value="{{ space.pomodoro_minutes }}" class="f3-input" style="width:82px;">
+        <button id="pomo-start-btn" class="f3-btn" type="button">Start</button>
+        <button id="pomo-pause-btn" class="f3-btn f3-btn-ghost" type="button">Pause</button>
+      </div>
+    </section>
+
+    <section class="f3-card" id="overwatch-section">
+      <h3>AI Overwatch</h3>
+      <p style="font-size:0.85rem;opacity:0.8;">
+        Off by default. When enabled, sends a Fluent 3 toast if a checked URL/title looks non-educational.
+      </p>
+      <label class="f3-row" style="margin-bottom:10px;">
+        <input type="checkbox" id="overwatch-toggle" {% if space.overwatch_enabled %}checked{% endif %}>
+        <span>Enable AI Overwatch for this space</span>
+      </label>
+      <input id="overwatch-domains" class="f3-input" value="{{ space.overwatch_blocked_domains }}" placeholder="tiktok.com, netflix.com" style="width:100%;margin-bottom:8px;">
+      <div class="f3-row">
+        <input id="overwatch-test-title" class="f3-input" placeholder="Test page title (e.g. Beluga memes)" style="flex:1;">
+        <button id="overwatch-check-btn" class="f3-btn f3-btn-ghost" type="button">Check</button>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<div class="f3-toast-stack" id="f3-toast-stack" aria-live="polite"></div>
+
+<script>
+(function () {
+  const spaceId = {{ space.id }};
+  const updateUrl = "{% url 'learning_logs:space_update' space.id %}";
+  const topicUrl = "{% url 'learning_logs:space_create_topic' space.id %}";
+  const overwatchUrl = "{% url 'learning_logs:space_overwatch_check' space.id %}";
+  const streamUrl = "{% url 'learning_logs:ai_summary_stream' %}";
+
+  function csrf() {
+    const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+
+  function showToast(title, body) {
+    const stack = document.getElementById("f3-toast-stack");
+    const el = document.createElement("div");
+    el.className = "f3-toast";
+    el.innerHTML = `<strong>${title}</strong><div style="margin-top:4px;opacity:0.88;">${body}</div>`;
+    stack.appendChild(el);
+    setTimeout(() => el.remove(), 5000);
+  }
+
+  async function patchSpace(payload) {
+    const r = await fetch(updateUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+      body: JSON.stringify(payload),
+    });
+    return r.json();
+  }
+
+  document.getElementById("rename-space-btn").addEventListener("click", async () => {
+    const title = document.getElementById("space-title-input").value.trim();
+    const res = await patchSpace({ title });
+    showToast("Space Renamed", `Active space is now "${res.title}".`);
+  });
+
+  let endsAtMs = {% if space.pomodoro_ends_at %}Date.parse("{{ space.pomodoro_ends_at.isoformat }}"){% else %}null{% endif %};
+  const readoutEl = document.getElementById("pomo-readout");
+  function tickPomo() {
+    if (!endsAtMs) return;
+    const rem = Math.max(0, Math.floor((endsAtMs - Date.now()) / 1000));
+    const mm = String(Math.floor(rem / 60)).padStart(2, "0");
+    const ss = String(rem % 60).padStart(2, "0");
+    readoutEl.textContent = `${mm}:${ss}`;
+    if (rem === 0) {
+      endsAtMs = null;
+      showToast("Pomodoro Complete", "Nice surge—take a short break.");
+    }
+  }
+  setInterval(tickPomo, 500);
+  tickPomo();
+
+  document.getElementById("pomo-start-btn").addEventListener("click", async () => {
+    const mins = Number(document.getElementById("pomo-minutes-input").value || 25);
+    const res = await patchSpace({ pomodoro_action: "start", pomodoro_minutes: mins });
+    endsAtMs = res.pomodoro_ends_at ? Date.parse(res.pomodoro_ends_at) : null;
+    tickPomo();
+    showToast("Pomodoro Started", `${mins}-minute focus block active.`);
+  });
+
+  document.getElementById("pomo-pause-btn").addEventListener("click", async () => {
+    await patchSpace({ pomodoro_action: "pause" });
+    endsAtMs = null;
+    showToast("Pomodoro Paused", "Timer paused.");
+  });
+
+  document.getElementById("overwatch-toggle").addEventListener("change", async (e) => {
+    const enabled = e.target.checked;
+    await patchSpace({
+      overwatch_enabled: enabled,
+      overwatch_blocked_domains: document.getElementById("overwatch-domains").value,
+    });
+    showToast("AI Overwatch", enabled ? "Overwatch enabled for this space." : "Overwatch turned off.");
+  });
+
+  document.getElementById("overwatch-check-btn").addEventListener("click", async () => {
+    const title = document.getElementById("overwatch-test-title").value;
+    const r = await fetch(overwatchUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+      body: JSON.stringify({ title, url: title }),
+    });
+    const res = await r.json();
+    if (res.flagged) {
+      showToast("Off-Task Detected", res.reason);
+    } else {
+      showToast("Overwatch Clear", res.reason === "overwatch_disabled" ? "Overwatch is off." : "Looks educational.");
+    }
+  });
+
+  document.getElementById("space-topic-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = document.getElementById("space-topic-title").value.trim();
+    const entry_text = document.getElementById("space-entry-text").value.trim();
+    const r = await fetch(topicUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+      body: JSON.stringify({ title, entry_text }),
+    });
+    if (r.ok) {
+      showToast("Topic Created", `Added "${title}" to this space.`);
+      location.reload();
+    }
+  });
+
+  document.getElementById("space-ai-send").addEventListener("click", () => {
+    const prompt = document.getElementById("space-ai-prompt").value.trim();
+    if (!prompt) return;
+    const out = document.getElementById("space-ai-output");
+    out.textContent = "";
+    const es = new EventSource(`${streamUrl}?prompt=${encodeURIComponent("[Space #" + spaceId + "] " + prompt)}`);
+    es.onmessage = (ev) => {
+      const d = JSON.parse(ev.data);
+      if (d.type === "token") out.textContent += d.text;
+      if (d.type === "done" || d.type === "error") es.close();
+    };
+  });
+})();
+</script>
+{% endblock content %}

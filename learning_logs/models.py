@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import User
+from django.conf import settings
+from django.db import models
 
 
 class Topic(models.Model):
@@ -8,6 +10,13 @@ class Topic(models.Model):
     text = models.CharField(max_length=200)
     date_added = models.DateTimeField(auto_now_add=True)
     owner = models.ForeignKey(User, on_delete=models.CASCADE)
+    space = models.ForeignKey(
+        "StudySpace",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="topics",
+    )
 
     def __str__(self):
         return self.text
@@ -36,4 +45,28 @@ class AISummaryRun(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"AISummaryRun(user={self.user_id}, tokens={self.tokens_used}, at={self.created_at:%Y-%m-%d %H:%M})"
+        return f"AISummaryRun(user={self.user_id}, tokens={self.tokens_used}, at={self.created_at:%Y-%m-%d %
+                                                                                  
+class StudySpace(models.Model):
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="study_spaces",
+    )
+    title = models.CharField(max_length=120, default="Untitled Study Space")
+    pomodoro_minutes = models.PositiveSmallIntegerField(default=25)
+    pomodoro_ends_at = models.DateTimeField(null=True, blank=True)
+    overwatch_enabled = models.BooleanField(default=False)
+    overwatch_blocked_domains = models.TextField(
+        blank=True,
+        default="tiktok.com, netflix.com, twitch.tv",
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"{self.title} ({self.owner})"

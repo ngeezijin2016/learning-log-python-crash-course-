@@ -84,7 +84,6 @@ def collect_dashboard_payload(user, period: str = "weekly") -> dict:
         "ai_tokens_total": total_ai_tokens,
     }
 
-
 def plot_topic_entry(
     user,
     period: str = "weekly",
