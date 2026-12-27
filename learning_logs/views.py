@@ -1,24 +1,15 @@
-from django.shortcuts import render, redirect, get_object_or_404 
-from django.contrib.auth.decorators import login_required 
-from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse 
-from django.views.decorators.http import require_POST 
-from django.db.models import Q 
 import json
+import re
 
-from .models import StudySpace
-from .space import (
-    create_space_topic_and_entry,
-    evaluate_overwatch_signal,
-    parse_start_space_command,
-    pause_pomodoro,
-    rename_space,
-    set_pomodoro,
-)
-
-from .models import AISummaryRun, AIChatMessage, AIChatThread, Entry, StudySpace, Topic
-from .dashboard import collect_dashboard_payload, plot_topic_entry
-from .models import AISummaryRun, Topic, Entry
-from .forms import TopicForm, EntryForm
+from django.contrib import messages
+from django.contrib.auth import authenticate, get_user_model, logout
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.core.cache import cache
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods, require_POST
 
 from .ai_summarizer import (
     MAX_SESSION_MESSAGES,
@@ -28,22 +19,59 @@ from .ai_summarizer import (
     save_topic_from_ai,
     stream_prompt_summary,
 )
-
-from django.contrib import messages 
-from django.contrib.auth import get_user_model, logout 
-from django.contrib.auth.decorators import login_required 
-from django.db import transaction 
-from django.shortcuts import redirect
-from django.views.decorators.http import require_http_methods 
+from .dashboard import collect_dashboard_payload, plot_topic_entry
+from .forms import EntryForm, TopicForm
+from .models import (
+    AdminAccessLog,
+    AIChatMessage,
+    AIChatThread,
+    AISummaryRun,
+    Entry,
+    ReleaseNote,
+    SiteBanner,
+    StudySpace,
+    Topic,
+)
+from .space import (
+    create_space_topic_and_entry,
+    evaluate_overwatch_signal,
+    parse_start_space_command,
+    pause_pomodoro,
+    rename_space,
+    set_pomodoro,
+)
 
 User = get_user_model()
+
+
+def _is_staff(user):
+    return user.is_authenticated and user.is_staff
+
+
+def _record_failed_admin_attempt(request, username):
+    """Track repeated failed admin attempts without logging raw password guesses."""
+    clean_user = (username or "").strip().lower() or "<anonymous>"
+    cache_key = f"admin_fail:{clean_user}"
+    failures = cache.get(cache_key, 0) + 1
+    cache.set(cache_key, failures, timeout=900)
+
+    matched_user = User.objects.filter(username__iexact=username).first() if username else None
+    event = "login_locked_notice" if failures >= 2 else "login_failed"
+
+    AdminAccessLog.objects.create(
+        username_attempted=username or "<anonymous>",
+        user=matched_user,
+        event=event,
+        failure_count=failures,
+        path=request.path[:255],
+    )
+    return failures
 
 
 @login_required
 @require_http_methods(["GET", "POST"])
 def delete_account(request):
     if request.method == "GET":
-        #Optional fallback if someone hits the URL directly
         return redirect("learning_logs:settings")
 
     confirm_text = request.POST.get("confirm_delete", "").strip()
@@ -54,14 +82,13 @@ def delete_account(request):
     user = request.user
 
     with transaction.atomic():
-        #If you have non-cascade models (e.g., audit logs, files in object storage),
-        #clean them up here before deleting the user.
         user_to_delete = User.objects.select_for_update().get(pk=user.pk)
         logout(request)
         user_to_delete.delete()
 
     messages.success(request, "Your account and all associated data have been permanently deleted.")
     return redirect("learning_logs:index")
+
 
 @login_required
 def ai_tree_data(request):
@@ -116,7 +143,7 @@ def dashboard_chart(request):
 
 def index(request):
     """The home page for Learning Log."""
-    return render(request, 'learning_logs/index.html')
+    return render(request, "learning_logs/index.html")
 
 
 @login_required
@@ -129,117 +156,116 @@ def ai_mentions(request):
 @login_required
 def topics(request):
     """Show all topics belonging to the current user."""
-    topics = Topic.objects.filter(owner=request.user).order_by('date_added')
-    context = {'topics': topics}
-    return render(request, 'learning_logs/topics.html', context)
+    topics_qs = Topic.objects.filter(owner=request.user).order_by("date_added")
+    return render(request, "learning_logs/topics.html", {"topics": topics_qs})
 
 
 @login_required
 def topic(request, topic_id):
     """Show a single topic and all its entries."""
-    topic = get_object_or_404(Topic, id=topic_id)
-    if topic.owner != request.user:
+    topic_obj = get_object_or_404(Topic, id=topic_id)
+    if topic_obj.owner != request.user:
         raise Http404
 
-    entries = topic.entry_set.order_by('-date_added') 
-    context = {'topic': topic, 'entries': entries}
-    return render(request, 'learning_logs/topic.html', context)
+    entries_qs = topic_obj.entry_set.order_by("-date_added")
+    return render(request, "learning_logs/topic.html", {"topic": topic_obj, "entries": entries_qs})
 
 
 @login_required
 def new_topic(request):
     """Add a new topic."""
-    if request.method != 'POST':
+    if request.method != "POST":
         form = TopicForm()
     else:
         form = TopicForm(data=request.POST)
         if form.is_valid():
-            new_topic = form.save(commit=False)
-            new_topic.owner = request.user
-            new_topic.save()
-            return redirect('learning_logs:topics')
+            created_topic = form.save(commit=False)
+            created_topic.owner = request.user
+            created_topic.save()
+            return redirect("learning_logs:topics")
 
-    context = {'form': form}
-    return render(request, 'learning_logs/new_topic.html', context)
+    return render(request, "learning_logs/new_topic.html", {"form": form})
 
 
 @login_required
 def new_entry(request, topic_id):
     """Add a new entry for a particular topic."""
-    topic = get_object_or_404(Topic, id=topic_id)
-    if topic.owner != request.user:
+    topic_obj = get_object_or_404(Topic, id=topic_id)
+    if topic_obj.owner != request.user:
         raise Http404
 
-    if request.method != 'POST':
+    if request.method != "POST":
         form = EntryForm()
     else:
         form = EntryForm(data=request.POST)
         if form.is_valid():
-            new_entry = form.save(commit=False)
-            new_entry.topic = topic
-            new_entry.save()
-            return redirect('learning_logs:topic', topic_id=topic_id)
+            created_entry = form.save(commit=False)
+            created_entry.topic = topic_obj
+            created_entry.save()
+            return redirect("learning_logs:topic", topic_id=topic_id)
 
-    context = {'topic': topic, 'form': form}
-    return render(request, 'learning_logs/new_entry.html', context)
+    return render(request, "learning_logs/new_entry.html", {"topic": topic_obj, "form": form})
 
 
 @login_required
 def edit_entry(request, entry_id):
     """Edit an existing entry."""
-    entry = get_object_or_404(Entry, id=entry_id)
-    topic = entry.topic
-    if topic.owner != request.user:
+    entry_obj = get_object_or_404(Entry, id=entry_id)
+    topic_obj = entry_obj.topic
+    if topic_obj.owner != request.user:
         raise Http404
 
-    if request.method != 'POST':
-        form = EntryForm(instance=entry)
+    if request.method != "POST":
+        form = EntryForm(instance=entry_obj)
     else:
-        form = EntryForm(instance=entry, data=request.POST)
+        form = EntryForm(instance=entry_obj, data=request.POST)
         if form.is_valid():
             form.save()
-            return redirect('learning_logs:topic', topic_id=topic.id) 
+            return redirect("learning_logs:topic", topic_id=topic_obj.id)
 
-    context = {'entry': entry, 'topic': topic, 'form': form}
-    return render(request, 'learning_logs/edit_entry.html', context)
+    return render(
+        request,
+        "learning_logs/edit_entry.html",
+        {"entry": entry_obj, "topic": topic_obj, "form": form},
+    )
 
 
 @login_required
 @require_POST
 def delete_entry_ajax(request, entry_id):
     """Delete an entry asynchronously for the dust particle animation."""
-    entry = get_object_or_404(Entry, id=entry_id)
-    if entry.topic.owner != request.user:
+    entry_obj = get_object_or_404(Entry, id=entry_id)
+    if entry_obj.topic.owner != request.user:
         raise Http404
 
-    entry.delete()
-    return JsonResponse({'status': 'success', 'entry_id': entry_id})
+    entry_obj.delete()
+    return JsonResponse({"status": "success", "entry_id": entry_id})
 
 
 @login_required
 @require_POST
 def delete_topic_ajax(request, topic_id):
     """Delete an entire topic and its entries asynchronously."""
-    topic = get_object_or_404(Topic, id=topic_id)
-    if topic.owner != request.user:
+    topic_obj = get_object_or_404(Topic, id=topic_id)
+    if topic_obj.owner != request.user:
         raise Http404
 
-    topic.delete()
-    return JsonResponse({'status': 'success', 'topic_id': topic_id})
+    topic_obj.delete()
+    return JsonResponse({"status": "success", "topic_id": topic_id})
 
 
 @login_required
 def settings(request):
-    return render(request, 'learning_logs/settings.html')
+    return render(request, "learning_logs/settings.html")
 
 
 @login_required
 def ai_summary(request):
-    threads = AIChatThread.objects.filter(owner=request.user).order_by("-updated_at") 
+    threads = AIChatThread.objects.filter(owner=request.user).order_by("-updated_at")
     active_thread = None
     thread_id = request.GET.get("thread")
     if thread_id:
-        active_thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) 
+        active_thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user)
 
     messages_qs = (
         active_thread.messages.order_by("created_at", "id")
@@ -268,11 +294,10 @@ def ai_summary_stream(request):
     mode = request.GET.get("mode", "auto")
     thread_id = request.GET.get("thread_id") or None
 
-    thread = None
     if thread_id:
-        thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) 
+        thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user)
     else:
-        thread = AIChatThread.objects.create( 
+        thread = AIChatThread.objects.create(
             owner=request.user,
             title=generate_chat_title(prompt),
         )
@@ -284,15 +309,15 @@ def ai_summary_stream(request):
     history_payload = [{"role": m.role, "content": m.content} for m in history]
 
     if prompt:
-        AIChatMessage.objects.create( 
+        AIChatMessage.objects.create(
             thread=thread,
             role="user",
             content=prompt[:4000],
             mode=mode,
         )
 
-    def save_turn(user_text, assistant_text): 
-        AIChatMessage.objects.create( 
+    def save_turn(user_text, assistant_text):
+        AIChatMessage.objects.create(
             thread=thread,
             role="assistant",
             content=assistant_text,
@@ -317,10 +342,11 @@ def ai_summary_stream(request):
         yield f"data: {json.dumps({'type': 'meta', 'thread_id': thread.id, 'title': thread.title})}\n\n"
         yield from generator
 
-    response = StreamingHttpResponse(wrap_generator(), content_type="text/event-stream") 
+    response = StreamingHttpResponse(wrap_generator(), content_type="text/event-stream")
     response["Cache-Control"] = "no-cache"
     response["X-Accel-Buffering"] = "no"
     return response
+
 
 @login_required
 @require_POST
@@ -335,7 +361,7 @@ def ai_save_topic(request):
     initial_entry_text = data.get("initial_entry_text", "")
 
     try:
-        topic = save_topic_from_ai(
+        created_topic = save_topic_from_ai(
             user=request.user,
             title=title,
             initial_entry_text=initial_entry_text,
@@ -343,54 +369,43 @@ def ai_save_topic(request):
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
 
-    return JsonResponse({
-        "id": topic.id,
-        "topic_text": topic.text,
-    }, status=201)
+    return JsonResponse({"id": created_topic.id, "topic_text": created_topic.text}, status=201)
 
 
 @login_required
 def search(request):
     """Search topics and entries belonging to the current user."""
-    query = request.GET.get('q', '').strip()
-    mode = request.GET.get('mode', 'all').strip().lower()
-    if mode not in {'all', 'topics', 'entries'}:
-        mode = 'all'
+    query = request.GET.get("q", "").strip()
+    mode = request.GET.get("mode", "all").strip().lower()
+    if mode not in {"all", "topics", "entries"}:
+        mode = "all"
 
     topics_qs = Topic.objects.none()
     entries_qs = Entry.objects.none()
 
     if query:
-        if mode in {'all', 'topics'}:
-            topics_qs = (
-                Topic.objects.filter(owner=request.user, text__icontains=query)
-                .order_by('-date_added')
-            )
-        if mode in {'all', 'entries'}:
+        if mode in {"all", "topics"}:
+            topics_qs = Topic.objects.filter(owner=request.user, text__icontains=query).order_by("-date_added")
+        if mode in {"all", "entries"}:
             entries_qs = (
-                Entry.objects.select_related('topic')
+                Entry.objects.select_related("topic")
                 .filter(topic__owner=request.user)
                 .filter(Q(text__icontains=query) | Q(topic__text__icontains=query))
-                .order_by('-date_added')
+                .order_by("-date_added")
             )
 
-    context = {
-        'query': query,
-        'mode': mode,
-        'topics': topics_qs,
-        'entries': entries_qs,
-    }
-    return render(request, 'learning_logs/search.html', context)
+    return render(
+        request,
+        "learning_logs/search.html",
+        {"query": query, "mode": mode, "topics": topics_qs, "entries": entries_qs},
+    )
+
 
 @login_required
 def spaces_list(request):
     spaces = StudySpace.objects.filter(owner=request.user)
     active_space = spaces.first()
-    return render(
-        request,
-        "learning_logs/spaces.html",
-        {"spaces": spaces, "active_space": active_space},
-    )
+    return render(request, "learning_logs/spaces.html", {"spaces": spaces, "active_space": active_space})
 
 
 @login_required
@@ -425,12 +440,8 @@ def space_start(request):
 @login_required
 def space_detail(request, space_id):
     space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
-    topics = Topic.objects.filter(owner=request.user, space=space).prefetch_related("entry_set")
-    return render(
-        request,
-        "learning_logs/space_detail.html",
-        {"space": space, "topics": topics},
-    )
+    topics_qs = Topic.objects.filter(owner=request.user, space=space).prefetch_related("entry_set")
+    return render(request, "learning_logs/space_detail.html", {"space": space, "topics": topics_qs})
 
 
 @login_required
@@ -471,7 +482,7 @@ def space_create_topic(request, space_id):
     space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
     data = json.loads(request.body.decode("utf-8") or "{}")
     try:
-        topic, entry = create_space_topic_and_entry(
+        created_topic, entry_obj = create_space_topic_and_entry(
             user=request.user,
             space=space,
             topic_title=data.get("title", ""),
@@ -480,7 +491,7 @@ def space_create_topic(request, space_id):
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
     return JsonResponse(
-        {"topic_id": topic.id, "topic_text": topic.text, "entry_id": entry.id if entry else None},
+        {"topic_id": created_topic.id, "topic_text": created_topic.text, "entry_id": entry_obj.id if entry_obj else None},
         status=201,
     )
 
@@ -490,12 +501,9 @@ def space_create_topic(request, space_id):
 def space_overwatch_check(request, space_id):
     space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
     data = json.loads(request.body.decode("utf-8") or "{}")
-    verdict = evaluate_overwatch_signal(
-        space=space,
-        url=data.get("url", ""),
-        title=data.get("title", ""),
-    )
+    verdict = evaluate_overwatch_signal(space=space, url=data.get("url", ""), title=data.get("title", ""))
     return JsonResponse(verdict)
+
 
 @login_required
 @require_POST
@@ -503,6 +511,7 @@ def space_delete(request, space_id):
     space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
     space.delete()
     return JsonResponse({"status": "deleted", "id": space_id})
+
 
 def generate_chat_title(prompt: str, reply: str = "") -> str:
     """Generates a short sidebar title from the first prompt/reply with a safe fallback."""
@@ -516,9 +525,142 @@ def generate_chat_title(prompt: str, reply: str = "") -> str:
     title = " ".join(words[:6])
     return (title[:47] + "...") if len(title) > 50 else (title or "New chat")
 
+
 @login_required
 @require_POST
 def ai_chat_thread_delete(request, thread_id):
     thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user)
     thread.delete()
     return JsonResponse({"status": "deleted", "id": thread_id})
+
+
+def whats_new(request):
+    latest_note = ReleaseNote.objects.order_by("-updated_at").first()
+    highlights = []
+    if latest_note and latest_note.highlights:
+        highlights = [line.strip() for line in latest_note.highlights.splitlines() if line.strip()]
+    return render(
+        request,
+        "learning_logs/whats_new.html",
+        {"release_note": latest_note, "highlights": highlights},
+    )
+
+
+@user_passes_test(_is_staff, login_url="accounts:login")
+def admin_portal(request):
+    latest_note = ReleaseNote.objects.order_by("-updated_at").first()
+    banner = SiteBanner.objects.order_by("-updated_at").first()
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "save_release_note":
+            version = (request.POST.get("version") or "v1.0").strip()[:32]
+            title = (request.POST.get("title") or "").strip()[:160]
+            summary = (request.POST.get("summary") or "").strip()
+            highlights = (request.POST.get("highlights") or "").strip()
+
+            if not title or not summary:
+                messages.error(request, "Title and summary are required for What's New.")
+            else:
+                if latest_note:
+                    latest_note.version = version
+                    latest_note.title = title
+                    latest_note.summary = summary
+                    latest_note.highlights = highlights
+                    latest_note.updated_by = request.user
+                    latest_note.save()
+                else:
+                    ReleaseNote.objects.create(
+                        version=version,
+                        title=title,
+                        summary=summary,
+                        highlights=highlights,
+                        updated_by=request.user,
+                    )
+                messages.success(request, "What's New updated.")
+            return redirect("learning_logs:admin_portal")
+
+        if action == "save_banner":
+            message_text = (request.POST.get("message") or "").strip()[:240]
+            level = request.POST.get("level", "info")
+            if level not in {"info", "warning", "success"}:
+                level = "info"
+            is_active = request.POST.get("is_active") == "on"
+
+            if not message_text and is_active:
+                messages.error(request, "Add a banner message before turning it on.")
+            else:
+                if banner:
+                    banner.message = message_text
+                    banner.level = level
+                    banner.is_active = is_active
+                    banner.updated_by = request.user
+                    banner.save()
+                else:
+                    SiteBanner.objects.create(
+                        message=message_text,
+                        level=level,
+                        is_active=is_active,
+                        updated_by=request.user,
+                    )
+                messages.success(request, "Site banner settings saved.")
+            return redirect("learning_logs:admin_portal")
+
+        if action == "verify_challenge":
+            username = (request.POST.get("username") or "").strip()
+            password = request.POST.get("password") or ""
+            user_check = authenticate(request, username=username, password=password)
+            if user_check is None or not user_check.is_staff:
+                count = _record_failed_admin_attempt(request, username)
+                messages.error(
+                    request,
+                    f"Verification failed ({count} attempt(s) in current window). Logged without storing password.",
+                )
+            else:
+                cache.delete(f"admin_fail:{username.lower()}")
+                messages.success(request, f"Verified staff credentials for {user_check.username}.")
+            return redirect("learning_logs:admin_portal")
+
+    AdminAccessLog.objects.create(
+        username_attempted=request.user.username,
+        user=request.user,
+        event="portal_view",
+        failure_count=0,
+        path=request.path[:255],
+    )
+
+    users_qs = (
+        User.objects.annotate(
+            topic_count=Count("topic", distinct=True),
+            entry_count=Count("topic__entry", distinct=True),
+        )
+        .order_by("-is_staff", "-last_login", "username")
+    )
+    admin_logs = AdminAccessLog.objects.all()[:100]
+
+    return render(
+        request,
+        "learning_logs/admin_portal.html",
+        {
+            "release_note": latest_note,
+            "banner": banner,
+            "users_list": users_qs,
+            "admin_logs": admin_logs,
+        },
+    )
+
+
+@user_passes_test(_is_staff, login_url="accounts:login")
+@require_POST
+def toggle_banner(request):
+    banner = SiteBanner.objects.order_by("-updated_at").first()
+    if not banner:
+        messages.error(request, "Create a banner message first.")
+        return redirect("learning_logs:admin_portal")
+
+    banner.is_active = not banner.is_active
+    banner.updated_by = request.user
+    banner.save(update_fields=["is_active", "updated_by", "updated_at"])
+    messages.success(request, "Banner is now LIVE." if banner.is_active else "Banner turned OFF.")
+    return redirect("learning_logs:admin_portal")

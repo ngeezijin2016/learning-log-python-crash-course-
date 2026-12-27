@@ -1,0 +1,183 @@
+{% extends 'learning_logs/base.html' %}
+
+{% block content %}
+<style>
+  .portal-grid {
+    display: grid;
+    gap: 20px;
+  }
+  .portal-card {
+    background: var(--card-bg);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 22px;
+  }
+  .portal-input, .portal-textarea, .portal-select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--card-border);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 14px;
+    margin-bottom: 12px;
+  }
+  .portal-btn {
+    background: var(--accent-color);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .users-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .users-table th, .users-table td {
+    text-align: left;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--card-border);
+  }
+  .notice-warn {
+    border-left: 4px solid #d13438;
+    padding-left: 14px;
+  }
+</style>
+
+<div class="portal-grid">
+  {% if messages %}
+    {% for message in messages %}
+      <div class="portal-card" style="padding: 12px 16px;">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="portal-card notice-warn">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <div>
+        <h1 style="margin: 0 0 4px 0; font-size: 24px;">Admin Portal</h1>
+        <p style="margin: 0; color: var(--text-secondary); font-size: 13px;">
+          Don't access unless you're an Admin. SQLite on Render free tier is ephemeral—use Postgres if logs must survive redeploys.
+        </p>
+      </div>
+      <form method="post" action="{% url 'learning_logs:toggle_banner' %}">
+        {% csrf_token %}
+        <button type="submit" class="portal-btn">
+          {% if banner and banner.is_active %}Turn Banner OFF{% else %}Turn Banner ON{% endif %}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="portal-card">
+    <h2 style="margin: 0 0 12px 0; font-size: 18px;">Public Top Banner</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_banner">
+      <input class="portal-input" type="text" name="message"
+             value="{{ banner.message|default:'' }}" placeholder="Banner message...">
+      <select class="portal-select" name="level">
+        <option value="info" {% if banner.level == 'info' %}selected{% endif %}>Info</option>
+        <option value="warning" {% if banner.level == 'warning' %}selected{% endif %}>Warning</option>
+        <option value="success" {% if banner.level == 'success' %}selected{% endif %}>Success</option>
+      </select>
+      <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13px;">
+        <input type="checkbox" name="is_active" {% if banner and banner.is_active %}checked{% endif %}>
+        Display banner on top of the site
+      </label>
+      <button type="submit" class="portal-btn">Save Banner</button>
+    </form>
+  </div>
+
+  <div class="portal-card">
+    <h2 style="margin: 0 0 12px 0; font-size: 18px;">Update What's New</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_release_note">
+      <input class="portal-input" type="text" name="version"
+             value="{{ release_note.version|default:'v1.0' }}" placeholder="Version (e.g. v1.4)">
+      <input class="portal-input" type="text" name="title"
+             value="{{ release_note.title|default:'' }}" placeholder="Release title">
+      <textarea class="portal-textarea" name="summary" rows="3" placeholder="Short summary">{{ release_note.summary|default:'' }}</textarea>
+      <textarea class="portal-textarea" name="highlights" rows="4" placeholder="One highlight per line">{{ release_note.highlights|default:'' }}</textarea>
+      <button type="submit" class="portal-btn">Publish Release Note</button>
+    </form>
+  </div>
+
+  <div class="portal-card">
+    <h2 style="margin: 0 0 12px 0; font-size: 18px;">Staff Credential Check (Audit Tested)</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="verify_challenge">
+      <input class="portal-input" type="text" name="username" placeholder="Username to verify" required>
+      <input class="portal-input" type="password" name="password" placeholder="Password" required>
+      <button type="submit" class="portal-btn">Run Check</button>
+    </form>
+  </div>
+
+  <div class="portal-card">
+    <h2 style="margin: 0 0 12px 0; font-size: 18px;">Users &amp; Status</h2>
+    <div style="overflow-x: auto;">
+      <table class="users-table">
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Topics</th>
+            <th>Entries</th>
+            <th>Last Login</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users_list %}
+            <tr>
+              <td>{{ u.username }}</td>
+              <td>{% if u.is_superuser %}Superuser{% elif u.is_staff %}Staff{% else %}Member{% endif %}</td>
+              <td>{% if u.is_active %}Active{% else %}Disabled{% endif %}</td>
+              <td>{{ u.topic_count }}</td>
+              <td>{{ u.entry_count }}</td>
+              <td>{{ u.last_login|date:"Y-m-d H:i"|default:"Never" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="portal-card">
+    <h2 style="margin: 0 0 12px 0; font-size: 18px;">Admin Access &amp; Failure Logs</h2>
+    <div style="overflow-x: auto;">
+      <table class="users-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>User</th>
+            <th>Event</th>
+            <th>Failures</th>
+            <th>Path</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in admin_logs %}
+            <tr>
+              <td>{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+              <td>{{ log.username_attempted }}</td>
+              <td>{{ log.get_event_display }}</td>
+              <td>{{ log.failure_count }}</td>
+              <td>{{ log.path }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5">No logs recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock content %}

@@ -243,6 +243,18 @@
       </div>
     </div>
 
+    <div class="setting-item" style="margin-top: 12px;">
+        <div>
+          <strong>What's New</strong>
+          <p style="font-size: 12px; color: var(--text-secondary); margin: 2px 0 0 0;">
+            View recent updates and release highlights.
+          </p>
+        </div>
+        <a href="{% url 'learning_logs:whats_new' %}" class="btn-secondary" style="text-decoration: none;">
+          Open
+        </a>
+      </div>
+
     <hr class="section-divider">
 
     <!-- Section 2: Account Details -->
@@ -280,6 +292,23 @@
         <button type="button" class="btn-outline-danger" id="open-delete-modal-btn">
           Delete Account
         </button>
+      </div>
+    </div>
+    <hr class="section-divider">
+
+    <!-- Section 4: Admin -->
+    <div class="settings-section">
+      <h3 style="color: var(--accent-color);">Admin</h3>
+      <div class="setting-item">
+        <div>
+          <strong>Admin Portal</strong>
+          <p style="font-size: 12px; color: var(--text-secondary); margin: 2px 0 0 0;">
+            Don't access unless you're an Admin. Access and failed attempts are logged.
+          </p>
+        </div>
+        <a href="{% url 'learning_logs:admin_portal' %}" class="btn-secondary" style="text-decoration: none;">
+          Open Admin
+        </a>
       </div>
     </div>
 

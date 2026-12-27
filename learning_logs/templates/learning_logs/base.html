@@ -247,6 +247,13 @@
                 {% csrf_token %}
                 <button type="submit" class="dropdown-btn dropdown-btn-danger">Sign out</button>
               </form>
+              <div id="userMenu" class="fluent-dropdown">
+              <div id="userMenu" class="fluent-dropdown">
+              {% if user.is_staff %}
+                <a href="{% url 'learning_logs:admin_portal' %}" class="dropdown-link">Admin Portal</a>
+              {% endif %}
+              <a href="{% url 'learning_logs:settings' %}" class="dropdown-link">Settings</a>
+              <form method="post" action="{% url 'accounts:logout' %}">
             </div>
           </div>
         {% else %}
@@ -265,6 +272,38 @@
       </a>
     </div>
   </nav>
+  {% if active_site_banner %}
+    <div id="site-banner-{{ active_site_banner.id }}"
+         data-banner-key="ll-banner-{{ active_site_banner.id }}-{{ active_site_banner.updated_at|date:'U' }}"
+         style="display: none; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 24px; border-bottom: 1px solid var(--card-border); backdrop-filter: blur(16px); background: var(--card-bg); font-size: 13px;">
+      <div>
+        <strong style="text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-color);">
+          {{ active_site_banner.get_level_display }}:
+        </strong>
+        <span>{{ active_site_banner.message }}</span>
+      </div>
+      <button type="button"
+              onclick="dismissSiteBanner(this.parentElement)"
+              style="background: transparent; border: 1px solid var(--card-border); color: var(--text-primary); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px;">
+        Dismiss
+      </button>
+    </div>
+    <script>
+      (function () {
+        const el = document.getElementById("site-banner-{{ active_site_banner.id }}");
+        if (!el) return;
+        const key = el.getAttribute("data-banner-key");
+        if (!localStorage.getItem(key)) {
+          el.style.display = "flex";
+        }
+        window.dismissSiteBanner = function (bannerEl) {
+          const k = bannerEl.getAttribute("data-banner-key");
+          if (k) localStorage.setItem(k, "1");
+          bannerEl.style.display = "none";
+        };
+      })();
+    </script>
+  {% endif %}
 
   <main style="max-width: 800px; margin: 40px auto; padding: 0 20px;">
     {% block content %}{% endblock content %}

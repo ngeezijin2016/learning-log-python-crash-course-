@@ -107,3 +107,72 @@ class AIChatMessage(models.Model):
 
     def __str__(self):
         return f"{self.role}: {self.content[:40]}"
+    
+class ReleaseNote(models.Model):
+    version = models.CharField(max_length=32, default="v1.0")
+    title = models.CharField(max_length=160)
+    summary = models.TextField()
+    highlights = models.TextField(
+        blank=True,
+        help_text="One highlight per line for the What's New page.",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"{self.version} — {self.title}"
+
+
+class SiteBanner(models.Model):
+    LEVEL_CHOICES = (
+        ("info", "Info"),
+        ("warning", "Warning"),
+        ("success", "Success"),
+    )
+    message = models.CharField(max_length=240)
+    level = models.CharField(max_length=16, choices=LEVEL_CHOICES, default="info")
+    is_active = models.BooleanField(default=False)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        state = "LIVE" if self.is_active else "OFF"
+        return f"[{state}] {self.message[:40]}"
+
+class AdminAccessLog(models.Model):
+    EVENT_CHOICES = (
+        ("portal_view", "Portal View"),
+        ("login_failed", "Login Failed"),
+        ("login_locked_notice", "Repeated Failures"),
+    )
+
+    username_attempted = models.CharField(max_length=150)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    event = models.CharField(max_length=32, choices=EVENT_CHOICES)
+    failure_count = models.PositiveIntegerField(default=0)
+    path = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.username_attempted} [{self.event}] @ {self.created_at}"
