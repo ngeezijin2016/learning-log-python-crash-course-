@@ -15,12 +15,7 @@ from .space import (
     set_pomodoro,
 )
 
-from .ai_summarizer import (
-    MAX_SESSION_MESSAGES,
-    get_mention_candidates,
-    save_topic_from_ai,
-    stream_prompt_summary,
-)
+from .models import AISummaryRun, AIChatMessage, AIChatThread, Entry, StudySpace, Topic
 from .dashboard import collect_dashboard_payload, plot_topic_entry
 from .models import AISummaryRun, Topic, Entry
 from .forms import TopicForm, EntryForm
@@ -520,3 +515,10 @@ def generate_chat_title(prompt: str, reply: str = "") -> str:
     words = cleaned.split()
     title = " ".join(words[:6])
     return (title[:47] + "...") if len(title) > 50 else (title or "New chat")
+
+@login_required
+@require_POST
+def ai_chat_thread_delete(request, thread_id):
+    thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user)
+    thread.delete()
+    return JsonResponse({"status": "deleted", "id": thread_id})

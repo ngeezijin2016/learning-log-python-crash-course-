@@ -68,3 +68,42 @@ class StudySpace(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.owner})"
+
+class AIChatThread(models.Model):
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="ai_chat_threads",
+    )
+    title = models.CharField(max_length=120, default="New chat")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"{self.title} ({self.owner})"
+
+
+class AIChatMessage(models.Model):
+    ROLE_CHOICES = (
+        ("user", "User"),
+        ("assistant", "Assistant"),
+    )
+
+    thread = models.ForeignKey(
+        AIChatThread,
+        on_delete=models.CASCADE,
+        related_name="messages",
+    )
+    role = models.CharField(max_length=16, choices=ROLE_CHOICES)
+    content = models.TextField()
+    mode = models.CharField(max_length=16, default="auto")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.role}: {self.content[:40]}"

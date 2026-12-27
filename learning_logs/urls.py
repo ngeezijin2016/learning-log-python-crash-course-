@@ -30,4 +30,5 @@ urlpatterns = [
     path("spaces/<int:space_id>/overwatch/", views.space_overwatch_check, name="space_overwatch_check"),
     path("spaces/<int:space_id>/delete/", views.space_delete, name="space_delete"),
     path("settings/delete-account/", views.delete_account, name="delete_account"),
+    path("ai_summary/threads/<int:thread_id>/delete/", views.ai_chat_thread_delete, name="ai_chat_thread_delete")
 ]
