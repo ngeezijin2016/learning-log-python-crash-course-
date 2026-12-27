@@ -1,8 +1,8 @@
-from django.shortcuts import render, redirect, get_object_or_404 #
-from django.contrib.auth.decorators import login_required #
-from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse #
-from django.views.decorators.http import require_POST #
-from django.db.models import Q #
+from django.shortcuts import render, redirect, get_object_or_404 
+from django.contrib.auth.decorators import login_required 
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse 
+from django.views.decorators.http import require_POST 
+from django.db.models import Q 
 import json
 
 from .models import StudySpace
@@ -34,12 +34,12 @@ from .ai_summarizer import (
     stream_prompt_summary,
 )
 
-from django.contrib import messages #
-from django.contrib.auth import get_user_model, logout #
-from django.contrib.auth.decorators import login_required #
-from django.db import transaction #
-from django.shortcuts import redirect,  #
-from django.views.decorators.http import require_http_methods #
+from django.contrib import messages 
+from django.contrib.auth import get_user_model, logout 
+from django.contrib.auth.decorators import login_required 
+from django.db import transaction 
+from django.shortcuts import redirect,  
+from django.views.decorators.http import require_http_methods 
 
 User = get_user_model()
 
@@ -48,7 +48,7 @@ User = get_user_model()
 @require_http_methods(["GET", "POST"])
 def delete_account(request):
     if request.method == "GET":
-        # Optional fallback if someone hits the URL directly
+         Optional fallback if someone hits the URL directly
         return redirect("learning_logs:settings")
 
     confirm_text = request.POST.get("confirm_delete", "").strip()
@@ -59,8 +59,8 @@ def delete_account(request):
     user = request.user
 
     with transaction.atomic():
-        # If you have non-cascade models (e.g., audit logs, files in object storage),
-        # clean them up here before deleting the user.
+         If you have non-cascade models (e.g., audit logs, files in object storage),
+         clean them up here before deleting the user.
         user_to_delete = User.objects.select_for_update().get(pk=user.pk)
         logout(request)
         user_to_delete.delete()
@@ -146,7 +146,7 @@ def topic(request, topic_id):
     if topic.owner != request.user:
         raise Http404
 
-    entries = topic.entry_set.order_by('-date_added') #
+    entries = topic.entry_set.order_by('-date_added') 
     context = {'topic': topic, 'entries': entries}
     return render(request, 'learning_logs/topic.html', context)
 
@@ -203,7 +203,7 @@ def edit_entry(request, entry_id):
         form = EntryForm(instance=entry, data=request.POST)
         if form.is_valid():
             form.save()
-            return redirect('learning_logs:topic', topic_id=topic.id) #
+            return redirect('learning_logs:topic', topic_id=topic.id) 
 
     context = {'entry': entry, 'topic': topic, 'form': form}
     return render(request, 'learning_logs/edit_entry.html', context)
@@ -240,11 +240,11 @@ def settings(request):
 
 @login_required
 def ai_summary(request):
-    threads = AIChatThread.objects.filter(owner=request.user).order_by("-updated_at") #
+    threads = AIChatThread.objects.filter(owner=request.user).order_by("-updated_at") 
     active_thread = None
     thread_id = request.GET.get("thread")
     if thread_id:
-        active_thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) #
+        active_thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) 
 
     messages_qs = (
         active_thread.messages.order_by("created_at", "id")
@@ -275,7 +275,7 @@ def ai_summary_stream(request):
 
     thread = None
     if thread_id:
-        thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) #
+        thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) 
     else:
         thread = AIChatThread.objects.create( 
             owner=request.user,
@@ -322,7 +322,7 @@ def ai_summary_stream(request):
         yield f"data: {json.dumps({'type': 'meta', 'thread_id': thread.id, 'title': thread.title})}\n\n"
         yield from generator
 
-    response = StreamingHttpResponse(wrap_generator(), content_type="text/event-stream") #
+    response = StreamingHttpResponse(wrap_generator(), content_type="text/event-stream") 
     response["Cache-Control"] = "no-cache"
     response["X-Accel-Buffering"] = "no"
     return response

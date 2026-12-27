@@ -2,7 +2,7 @@ import json
 import os
 import re
 import time
-import requests  # type: ignore
+import requests   type: ignore
 from django.core.cache import cache
 from .models import AISummaryRun, Entry, Topic
 
@@ -47,7 +47,7 @@ def resolve_study_mode(mode: str | None, prompt: str = "") -> tuple[bool, str]:
     if normalized == "normal":
         return False, "normal"
 
-    # Auto mode: use Study mode for active-recall/debugging prompts, Normal otherwise.
+     Auto mode: use Study mode for active-recall/debugging prompts, Normal otherwise.
     text = (prompt or "").strip()
     if text and _STUDY_CUE_RE.search(text):
         return True, "study"
@@ -84,33 +84,33 @@ def get_mention_candidates(user, query: str = "") -> list[dict]:
     )
     for topic in topics:
         topic_label = f"Topic: {topic.text}"
-        if not q or q in topic_label.lower() or q in str(topic.id):  # type: ignore
+        if not q or q in topic_label.lower() or q in str(topic.id):   type: ignore
             items.append({
                 "kind": "topic",
-                "id": topic.id,  # type: ignore
+                "id": topic.id,   type: ignore
                 "label": topic_label,
-                "subtitle": f"Topic #{topic.id}",  # type: ignore
-                "insert": f"@topic:{topic.id} ",  # type: ignore
+                "subtitle": f"Topic {topic.id}",   type: ignore
+                "insert": f"@topic:{topic.id} ",   type: ignore
             })
 
         entries = sorted(topic.entry_set.all(), key=lambda e: e.date_added, reverse=True)[:15]
         for entry in entries:
             snippet = " ".join(entry.text.split())
             short_text = snippet if len(snippet) <= 52 else snippet[:49] + "..."
-            entry_label = f"Entry #{entry.id}: {short_text}"  # type: ignore
+            entry_label = f"Entry {entry.id}: {short_text}"   type: ignore
             if (
                 not q
                 or q in entry_label.lower()
                 or q in topic.text.lower()
-                or q in f"entry #{entry.id}"  # type: ignore
+                or q in f"entry {entry.id}"   type: ignore
             ):
                 items.append({
                     "kind": "entry",
-                    "id": entry.id,  # type: ignore
-                    "topic_id": topic.id,  # type: ignore
+                    "id": entry.id,   type: ignore
+                    "topic_id": topic.id,   type: ignore
                     "label": entry_label,
-                    "subtitle": f"{topic.text} • {entry.date_added.strftime('%Y-%m-%d')}",  # type: ignore
-                    "insert": f"@entry:{entry.id} ",  # type: ignore
+                    "subtitle": f"{topic.text} • {entry.date_added.strftime('%Y-%m-%d')}",   type: ignore
+                    "insert": f"@entry:{entry.id} ",   type: ignore
                 })
 
     return items[:20]
@@ -141,7 +141,7 @@ def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
         if not entry:
             return ""
         date_str = entry.date_added.strftime("%Y-%m-%d")
-        return f"=== Topic: {entry.topic.text} ===\n[Entry #{entry.id} | {date_str}] {entry.text}"  # type: ignore
+        return f"=== Topic: {entry.topic.text} ===\n[Entry {entry.id} | {date_str}] {entry.text}"   type: ignore
 
     topics_qs = Topic.objects.filter(owner=user).prefetch_related("entry_set")
     if topic_id:
@@ -159,7 +159,7 @@ def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
             lines.append("(No entries yet)")
         for entry in entries:
             date_str = entry.date_added.strftime("%Y-%m-%d")
-            lines.append(f"[Entry #{entry.id} | {date_str}] {entry.text}")  # type: ignore
+            lines.append(f"[Entry {entry.id} | {date_str}] {entry.text}")   type: ignore
 
     return "\n".join(lines)
 
@@ -516,8 +516,8 @@ def build_logs_tree(user, topic_id=None, entry_id=None) -> str:
         date_str = entry.date_added.strftime("%Y-%m-%d")
         return (
             f"LearningLogs ({user.username})\n"
-            f"└── {entry.topic.text} [#{entry.id}]\n"
-            f"    └── [Entry #{entry.id} | {date_str}] {snippet}"
+            f"└── {entry.topic.text} [{entry.id}]\n"
+            f"    └── [Entry {entry.id} | {date_str}] {snippet}"
         )
 
     topics_qs = Topic.objects.filter(owner=user).prefetch_related("entry_set").order_by("date_added")
@@ -533,7 +533,7 @@ def build_logs_tree(user, topic_id=None, entry_id=None) -> str:
         is_last_topic = t_idx == len(topics) - 1
         t_prefix = "└── " if is_last_topic else "├── "
         child_pad = "    " if is_last_topic else "│   "
-        lines.append(f"{t_prefix}{topic.text} [Topic #{topic.id}]")
+        lines.append(f"{t_prefix}{topic.text} [Topic {topic.id}]")
 
         entries = sorted(topic.entry_set.all(), key=lambda e: e.date_added, reverse=True)
         if not entries:
@@ -547,7 +547,7 @@ def build_logs_tree(user, topic_id=None, entry_id=None) -> str:
             if len(snippet) > 90:
                 snippet = snippet[:87] + "..."
             date_str = entry.date_added.strftime("%Y-%m-%d")
-            lines.append(f"{child_pad}{e_prefix}[#{entry.id} | {date_str}] {snippet}")
+            lines.append(f"{child_pad}{e_prefix}[{entry.id} | {date_str}] {snippet}")
 
     return "\n".join(lines)
 
@@ -585,7 +585,7 @@ def build_logs_tree_graph(user, topic_id=None, entry_id=None) -> dict:
             snippet = " ".join(entry.text.split())
             nodes.append({
                 "id": f"entry-{entry.id}",
-                "label": snippet[:64] or f"Entry #{entry.id}",
+                "label": snippet[:64] or f"Entry {entry.id}",
                 "full_text": snippet,
                 "kind": "entry",
                 "url": f"/topics/{entry.topic.id}/",
@@ -632,7 +632,7 @@ def build_logs_tree_graph(user, topic_id=None, entry_id=None) -> dict:
             e_id = f"entry-{entry.id}"
             nodes.append({
                 "id": e_id,
-                "label": snippet[:54] or f"Entry #{entry.id}",
+                "label": snippet[:54] or f"Entry {entry.id}",
                 "full_text": snippet,
                 "kind": "entry",
                 "url": f"/topics/{topic.id}/",
