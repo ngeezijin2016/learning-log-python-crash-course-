@@ -2,7 +2,7 @@ import json
 import os
 import re
 import time
-import requests   type: ignore
+import requests   
 from django.core.cache import cache
 from .models import AISummaryRun, Entry, Topic
 
@@ -84,33 +84,33 @@ def get_mention_candidates(user, query: str = "") -> list[dict]:
     )
     for topic in topics:
         topic_label = f"Topic: {topic.text}"
-        if not q or q in topic_label.lower() or q in str(topic.id):   type: ignore
+        if not q or q in topic_label.lower() or q in str(topic.id):   
             items.append({
                 "kind": "topic",
-                "id": topic.id,   type: ignore
+                "id": topic.id,   
                 "label": topic_label,
-                "subtitle": f"Topic {topic.id}",   type: ignore
-                "insert": f"@topic:{topic.id} ",   type: ignore
+                "subtitle": f"Topic {topic.id}",   
+                "insert": f"@topic:{topic.id} ",   
             })
 
         entries = sorted(topic.entry_set.all(), key=lambda e: e.date_added, reverse=True)[:15]
         for entry in entries:
             snippet = " ".join(entry.text.split())
             short_text = snippet if len(snippet) <= 52 else snippet[:49] + "..."
-            entry_label = f"Entry {entry.id}: {short_text}"   type: ignore
+            entry_label = f"Entry {entry.id}: {short_text}"   
             if (
                 not q
                 or q in entry_label.lower()
                 or q in topic.text.lower()
-                or q in f"entry {entry.id}"   type: ignore
+                or q in f"entry {entry.id}"   
             ):
                 items.append({
                     "kind": "entry",
-                    "id": entry.id,   type: ignore
-                    "topic_id": topic.id,   type: ignore
+                    "id": entry.id,   
+                    "topic_id": topic.id,   
                     "label": entry_label,
-                    "subtitle": f"{topic.text} • {entry.date_added.strftime('%Y-%m-%d')}",   type: ignore
-                    "insert": f"@entry:{entry.id} ",   type: ignore
+                    "subtitle": f"{topic.text} • {entry.date_added.strftime('%Y-%m-%d')}",   
+                    "insert": f"@entry:{entry.id} ",   
                 })
 
     return items[:20]
@@ -141,7 +141,7 @@ def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
         if not entry:
             return ""
         date_str = entry.date_added.strftime("%Y-%m-%d")
-        return f"=== Topic: {entry.topic.text} ===\n[Entry {entry.id} | {date_str}] {entry.text}"   type: ignore
+        return f"=== Topic: {entry.topic.text} ===\n[Entry {entry.id} | {date_str}] {entry.text}"   
 
     topics_qs = Topic.objects.filter(owner=user).prefetch_related("entry_set")
     if topic_id:
@@ -159,7 +159,7 @@ def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
             lines.append("(No entries yet)")
         for entry in entries:
             date_str = entry.date_added.strftime("%Y-%m-%d")
-            lines.append(f"[Entry {entry.id} | {date_str}] {entry.text}")   type: ignore
+            lines.append(f"[Entry {entry.id} | {date_str}] {entry.text}")   
 
     return "\n".join(lines)
 
