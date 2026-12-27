@@ -48,7 +48,7 @@ User = get_user_model()
 @require_http_methods(["GET", "POST"])
 def delete_account(request):
     if request.method == "GET":
-         Optional fallback if someone hits the URL directly
+        #Optional fallback if someone hits the URL directly
         return redirect("learning_logs:settings")
 
     confirm_text = request.POST.get("confirm_delete", "").strip()
@@ -59,8 +59,8 @@ def delete_account(request):
     user = request.user
 
     with transaction.atomic():
-         If you have non-cascade models (e.g., audit logs, files in object storage),
-         clean them up here before deleting the user.
+        #If you have non-cascade models (e.g., audit logs, files in object storage),
+        #clean them up here before deleting the user.
         user_to_delete = User.objects.select_for_update().get(pk=user.pk)
         logout(request)
         user_to_delete.delete()
