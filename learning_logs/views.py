@@ -555,13 +555,41 @@ def whats_new(request):
     )
 
 
-@user_passes_test(_is_staff, login_url="accounts:login")
+PORTAL_UNLOCK_KEY = "admin_portal_unlocked"
+
+
 def admin_portal(request):
+    unlocked = bool(request.session.get(PORTAL_UNLOCK_KEY))
     latest_note = ReleaseNote.objects.order_by("-updated_at").first()
     banner = SiteBanner.objects.order_by("-updated_at").first()
+    actor = request.user if request.user.is_authenticated else None
+    actor_name = request.user.username if request.user.is_authenticated else "<anonymous>"
 
     if request.method == "POST":
         action = request.POST.get("action")
+
+        if action == "unlock_portal":
+            username = (request.POST.get("username") or "").strip() or actor_name
+            password = request.POST.get("password") or ""
+            if verify_passcode(password):
+                request.session[PORTAL_UNLOCK_KEY] = True
+                cache.delete(f"admin_fail:{username.lower()}")
+                AdminAccessLog.objects.create(
+                    username_attempted=username,
+                    user=actor,
+                    event="portal_view",
+                    failure_count=0,
+                    path=request.path[:255],
+                )
+                messages.success(request, "Admin portal unlocked for this session.")
+            else:
+                count = _record_failed_admin_attempt(request, username)
+                messages.error(request, f"Invalid passcode ({count} attempt(s) logged).")
+            return redirect("learning_logs:admin_portal")
+
+        if not unlocked:
+            messages.error(request, "Unlock the admin portal first.")
+            return redirect("learning_logs:admin_portal")
 
         if action == "save_release_note":
             version = (request.POST.get("version") or "v1.0").strip()[:32]
@@ -577,7 +605,7 @@ def admin_portal(request):
                     latest_note.title = title
                     latest_note.summary = summary
                     latest_note.highlights = highlights
-                    latest_note.updated_by = request.user
+                    latest_note.updated_by = actor
                     latest_note.save()
                 else:
                     ReleaseNote.objects.create(
@@ -585,7 +613,7 @@ def admin_portal(request):
                         title=title,
                         summary=summary,
                         highlights=highlights,
-                        updated_by=request.user,
+                        updated_by=actor,
                     )
                 messages.success(request, "What's New updated.")
             return redirect("learning_logs:admin_portal")
@@ -604,14 +632,14 @@ def admin_portal(request):
                     banner.message = message_text
                     banner.level = level
                     banner.is_active = is_active
-                    banner.updated_by = request.user
+                    banner.updated_by = actor
                     banner.save()
                 else:
                     SiteBanner.objects.create(
                         message=message_text,
                         level=level,
                         is_active=is_active,
-                        updated_by=request.user,
+                        updated_by=actor,
                     )
                 messages.success(request, "Site banner settings saved.")
             return redirect("learning_logs:admin_portal")
@@ -631,13 +659,14 @@ def admin_portal(request):
                 messages.success(request, f"Verified staff credentials for {user_check.username}.")
             return redirect("learning_logs:admin_portal")
 
-    AdminAccessLog.objects.create(
-        username_attempted=request.user.username,
-        user=request.user,
-        event="portal_view",
-        failure_count=0,
-        path=request.path[:255],
-    )
+    if unlocked:
+        AdminAccessLog.objects.create(
+            username_attempted=actor_name,
+            user=actor,
+            event="portal_view",
+            failure_count=0,
+            path=request.path[:255],
+        )
 
     users_qs = (
         User.objects.annotate(
@@ -645,13 +674,16 @@ def admin_portal(request):
             entry_count=Count("topic__entry", distinct=True),
         )
         .order_by("-is_staff", "-last_login", "username")
+        if unlocked
+        else []
     )
-    admin_logs = AdminAccessLog.objects.all()[:100]
+    admin_logs = AdminAccessLog.objects.all()[:100] if unlocked else []
 
     return render(
         request,
         "learning_logs/admin_portal.html",
         {
+            "portal_unlocked": unlocked,
             "release_note": latest_note,
             "banner": banner,
             "users_list": users_qs,
@@ -660,16 +692,19 @@ def admin_portal(request):
     )
 
 
-@user_passes_test(_is_staff, login_url="accounts:login")
 @require_POST
 def toggle_banner(request):
+    if not request.session.get(PORTAL_UNLOCK_KEY):
+        messages.error(request, "Unlock the admin portal first.")
+        return redirect("learning_logs:admin_portal")
+
     banner = SiteBanner.objects.order_by("-updated_at").first()
     if not banner:
         messages.error(request, "Create a banner message first.")
         return redirect("learning_logs:admin_portal")
 
     banner.is_active = not banner.is_active
-    banner.updated_by = request.user
+    banner.updated_by = request.user if request.user.is_authenticated else None
     banner.save(update_fields=["is_active", "updated_by", "updated_at"])
     messages.success(request, "Banner is now LIVE." if banner.is_active else "Banner turned OFF.")
     return redirect("learning_logs:admin_portal")
