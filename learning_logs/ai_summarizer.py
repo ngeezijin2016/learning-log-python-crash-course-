@@ -47,7 +47,7 @@ def resolve_study_mode(mode: str | None, prompt: str = "") -> tuple[bool, str]:
     if normalized == "normal":
         return False, "normal"
 
-     Auto mode: use Study mode for active-recall/debugging prompts, Normal otherwise.
+    #Auto mode: use Study mode for active-recall/debugging prompts, Normal otherwise.
     text = (prompt or "").strip()
     if text and _STUDY_CUE_RE.search(text):
         return True, "study"
