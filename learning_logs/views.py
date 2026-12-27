@@ -38,7 +38,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, logout 
 from django.contrib.auth.decorators import login_required 
 from django.db import transaction 
-from django.shortcuts import redirect,  
+from django.shortcuts import redirect
 from django.views.decorators.http import require_http_methods 
 
 User = get_user_model()
