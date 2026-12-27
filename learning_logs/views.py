@@ -43,6 +43,15 @@ from .space import (
 
 User = get_user_model()
 
+import os
+from django.contrib.auth.hashers import check_password
+
+def verify_passcode(raw_password: str) -> bool:
+    stored_hash = os.environ.get("ADMIN_PORTAL_PASSCODE_HASH", "")
+    if not stored_hash or not raw_password:
+        return False
+    return check_password(raw_password, stored_hash)
+
 
 def _is_staff(user):
     return user.is_authenticated and user.is_staff
