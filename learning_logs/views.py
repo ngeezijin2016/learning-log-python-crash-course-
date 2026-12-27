@@ -1,8 +1,8 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
-from django.views.decorators.http import require_POST
-from django.db.models import Q
+from django.shortcuts import render, redirect, get_object_or_404 #type:ignore
+from django.contrib.auth.decorators import login_required #type:ignore
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse #type:ignore
+from django.views.decorators.http import require_POST #type:ignore
+from django.db.models import Q #type:ignore
 import json
 
 from .models import StudySpace
@@ -34,12 +34,12 @@ from .ai_summarizer import (
     stream_prompt_summary,
 )
 
-from django.contrib import messages
-from django.contrib.auth import get_user_model, logout
-from django.contrib.auth.decorators import login_required
-from django.db import transaction
-from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.contrib import messages #type:ignore
+from django.contrib.auth import get_user_model, logout #type:ignore
+from django.contrib.auth.decorators import login_required #type:ignore
+from django.db import transaction #type:ignore
+from django.shortcuts import redirect,  #type:ignore
+from django.views.decorators.http import require_http_methods #type:ignore
 
 User = get_user_model()
 
@@ -146,7 +146,7 @@ def topic(request, topic_id):
     if topic.owner != request.user:
         raise Http404
 
-    entries = topic.entry_set.order_by('-date_added')
+    entries = topic.entry_set.order_by('-date_added') #type:ignore
     context = {'topic': topic, 'entries': entries}
     return render(request, 'learning_logs/topic.html', context)
 
@@ -203,7 +203,7 @@ def edit_entry(request, entry_id):
         form = EntryForm(instance=entry, data=request.POST)
         if form.is_valid():
             form.save()
-            return redirect('learning_logs:topic', topic_id=topic.id)
+            return redirect('learning_logs:topic', topic_id=topic.id) #type:ignore
 
     context = {'entry': entry, 'topic': topic, 'form': form}
     return render(request, 'learning_logs/edit_entry.html', context)
@@ -240,41 +240,92 @@ def settings(request):
 
 @login_required
 def ai_summary(request):
-    """Render the AI summary page immediately; JS connects to the live SSE stream."""
-    return render(request, 'learning_logs/ai_summary.html')
+    threads = AIChatThread.objects.filter(owner=request.user).order_by("-updated_at") #type:ignore
+    active_thread = None
+    thread_id = request.GET.get("thread")
+    if thread_id:
+        active_thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) #type:ignore
+
+    messages_qs = (
+        active_thread.messages.order_by("created_at", "id")
+        if active_thread
+        else []
+    )
+    return render(
+        request,
+        "learning_logs/ai_summary.html",
+        {
+            "threads": threads,
+            "active_thread": active_thread,
+            "initial_messages": [
+                {"role": m.role, "content": m.content, "mode": m.mode}
+                for m in messages_qs
+            ],
+        },
+    )
 
 
 @login_required
 def ai_summary_stream(request):
-    """Stream telemetry, thinking, and tokens with session conversation memory."""
-    prompt = request.GET.get("prompt", "")
+    prompt = request.GET.get("prompt", "").strip()
     topic_id = request.GET.get("topic_id") or None
     entry_id = request.GET.get("entry_id") or None
-    temperature = request.GET.get("temperature", "0.7")
+    mode = request.GET.get("mode", "auto")
+    thread_id = request.GET.get("thread_id") or None
 
-    history = request.session.get("ai_chat_history") or []
+    thread = None
+    if thread_id:
+        thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) #type:ignore
+    else:
+        thread = AIChatThread.objects.create( #type:ignore
+            owner=request.user,
+            title=generate_chat_title(prompt),
+        )
 
-    def save_turn(user_text, assistant_text):
-        updated = list(history)
-        updated.append({"role": "user", "content": user_text})
-        updated.append({"role": "assistant", "content": assistant_text})
-        request.session["ai_chat_history"] = updated[-MAX_SESSION_MESSAGES:]
-        request.session.modified = True
+    history = list(
+        thread.messages.order_by("-created_at", "-id")[:MAX_SESSION_MESSAGES]
+    )
+    history.reverse()
+    history_payload = [{"role": m.role, "content": m.content} for m in history]
+
+    if prompt:
+        AIChatMessage.objects.create( #type:ignore
+            thread=thread,
+            role="user",
+            content=prompt[:4000],
+            mode=mode,
+        )
+
+    def save_turn(user_text, assistant_text): 
+        AIChatMessage.objects.create( #type:ignore
+            thread=thread,
+            role="assistant",
+            content=assistant_text,
+            mode=mode,
+        )
+        if thread.title == "New chat":
+            thread.title = generate_chat_title(user_text, assistant_text)
+        thread.save(update_fields=["title", "updated_at"])
 
     generator = stream_prompt_summary(
         user=request.user,
         prompt=prompt,
         topic_id=topic_id,
         entry_id=entry_id,
-        temperature=temperature,
-        chat_history=history,
+        temperature=0.7,
+        chat_history=history_payload,
         on_complete_assistant=save_turn,
+        mode=mode,
     )
-    response = StreamingHttpResponse(generator, content_type="text/event-stream")
+
+    def wrap_generator():
+        yield f"data: {json.dumps({'type': 'meta', 'thread_id': thread.id, 'title': thread.title})}\n\n"
+        yield from generator
+
+    response = StreamingHttpResponse(wrap_generator(), content_type="text/event-stream") #type:ignore
     response["Cache-Control"] = "no-cache"
     response["X-Accel-Buffering"] = "no"
     return response
-
 
 @login_required
 @require_POST
@@ -457,3 +508,15 @@ def space_delete(request, space_id):
     space = get_object_or_404(StudySpace, id=space_id, owner=request.user)
     space.delete()
     return JsonResponse({"status": "deleted", "id": space_id})
+
+def generate_chat_title(prompt: str, reply: str = "") -> str:
+    """Generates a short sidebar title from the first prompt/reply with a safe fallback."""
+    cleaned = " ".join((prompt or "").split()).strip()
+    if not cleaned:
+        cleaned = " ".join((reply or "").split()).strip()
+    if not cleaned:
+        return "New chat"
+    cleaned = re.sub(r"@(topic|entry):\d+\b", "", cleaned).strip()
+    words = cleaned.split()
+    title = " ".join(words[:6])
+    return (title[:47] + "...") if len(title) > 50 else (title or "New chat")
