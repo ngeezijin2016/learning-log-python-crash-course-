@@ -1,8 +1,8 @@
-from django.shortcuts import render, redirect, get_object_or_404 #type:ignore
-from django.contrib.auth.decorators import login_required #type:ignore
-from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse #type:ignore
-from django.views.decorators.http import require_POST #type:ignore
-from django.db.models import Q #type:ignore
+from django.shortcuts import render, redirect, get_object_or_404 #
+from django.contrib.auth.decorators import login_required #
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse #
+from django.views.decorators.http import require_POST #
+from django.db.models import Q #
 import json
 
 from .models import StudySpace
@@ -34,12 +34,12 @@ from .ai_summarizer import (
     stream_prompt_summary,
 )
 
-from django.contrib import messages #type:ignore
-from django.contrib.auth import get_user_model, logout #type:ignore
-from django.contrib.auth.decorators import login_required #type:ignore
-from django.db import transaction #type:ignore
-from django.shortcuts import redirect,  #type:ignore
-from django.views.decorators.http import require_http_methods #type:ignore
+from django.contrib import messages #
+from django.contrib.auth import get_user_model, logout #
+from django.contrib.auth.decorators import login_required #
+from django.db import transaction #
+from django.shortcuts import redirect,  #
+from django.views.decorators.http import require_http_methods #
 
 User = get_user_model()
 
@@ -146,7 +146,7 @@ def topic(request, topic_id):
     if topic.owner != request.user:
         raise Http404
 
-    entries = topic.entry_set.order_by('-date_added') #type:ignore
+    entries = topic.entry_set.order_by('-date_added') #
     context = {'topic': topic, 'entries': entries}
     return render(request, 'learning_logs/topic.html', context)
 
@@ -203,7 +203,7 @@ def edit_entry(request, entry_id):
         form = EntryForm(instance=entry, data=request.POST)
         if form.is_valid():
             form.save()
-            return redirect('learning_logs:topic', topic_id=topic.id) #type:ignore
+            return redirect('learning_logs:topic', topic_id=topic.id) #
 
     context = {'entry': entry, 'topic': topic, 'form': form}
     return render(request, 'learning_logs/edit_entry.html', context)
@@ -240,11 +240,11 @@ def settings(request):
 
 @login_required
 def ai_summary(request):
-    threads = AIChatThread.objects.filter(owner=request.user).order_by("-updated_at") #type:ignore
+    threads = AIChatThread.objects.filter(owner=request.user).order_by("-updated_at") #
     active_thread = None
     thread_id = request.GET.get("thread")
     if thread_id:
-        active_thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) #type:ignore
+        active_thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) #
 
     messages_qs = (
         active_thread.messages.order_by("created_at", "id")
@@ -275,9 +275,9 @@ def ai_summary_stream(request):
 
     thread = None
     if thread_id:
-        thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) #type:ignore
+        thread = get_object_or_404(AIChatThread, id=thread_id, owner=request.user) #
     else:
-        thread = AIChatThread.objects.create( #type:ignore
+        thread = AIChatThread.objects.create( 
             owner=request.user,
             title=generate_chat_title(prompt),
         )
@@ -289,7 +289,7 @@ def ai_summary_stream(request):
     history_payload = [{"role": m.role, "content": m.content} for m in history]
 
     if prompt:
-        AIChatMessage.objects.create( #type:ignore
+        AIChatMessage.objects.create( 
             thread=thread,
             role="user",
             content=prompt[:4000],
@@ -297,7 +297,7 @@ def ai_summary_stream(request):
         )
 
     def save_turn(user_text, assistant_text): 
-        AIChatMessage.objects.create( #type:ignore
+        AIChatMessage.objects.create( 
             thread=thread,
             role="assistant",
             content=assistant_text,
@@ -322,7 +322,7 @@ def ai_summary_stream(request):
         yield f"data: {json.dumps({'type': 'meta', 'thread_id': thread.id, 'title': thread.title})}\n\n"
         yield from generator
 
-    response = StreamingHttpResponse(wrap_generator(), content_type="text/event-stream") #type:ignore
+    response = StreamingHttpResponse(wrap_generator(), content_type="text/event-stream") #
     response["Cache-Control"] = "no-cache"
     response["X-Accel-Buffering"] = "no"
     return response
