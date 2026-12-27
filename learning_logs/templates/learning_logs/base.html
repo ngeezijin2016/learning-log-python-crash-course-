@@ -57,12 +57,14 @@
       position: sticky;
       top: 0;
       z-index: 500;
+      flex-wrap: nowrap;
     }
 
     .nav-links {
       display: flex;
       align-items: center;
       gap: 16px;
+      flex-wrap: nowrap;
     }
 
     .nav-links a {
@@ -70,12 +72,15 @@
       text-decoration: none;
       font-weight: 600;
       font-size: 14px;
+      white-space: nowrap;
     }
 
     .nav-right {
       display: flex;
       align-items: center;
       gap: 10px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
 
     .nav-icon-btn {
@@ -91,6 +96,7 @@
       text-decoration: none;
       cursor: pointer;
       padding: 0;
+      flex-shrink: 0;
       transition: background 0.15s ease, box-shadow 0.15s ease;
     }
 
@@ -104,10 +110,13 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
 
     .user-pill-container {
       position: relative;
+      flex-shrink: 0;
     }
 
     .user-pill {
@@ -125,6 +134,8 @@
       box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
       transition: all 0.2s cubic-bezier(0.1, 0.9, 0.2, 1);
       text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .user-pill:hover {
@@ -242,18 +253,14 @@
             </button>
 
             <div id="userMenu" class="fluent-dropdown">
-              <a href="{% url 'learning_logs:settings' %}" class="dropdown-link">Settings</a>
-              <form method="post" action="{% url 'accounts:logout' %}">
-                {% csrf_token %}
-                <button type="submit" class="dropdown-btn dropdown-btn-danger">Sign out</button>
-              </form>
-              <div id="userMenu" class="fluent-dropdown">
-              <div id="userMenu" class="fluent-dropdown">
               {% if user.is_staff %}
                 <a href="{% url 'learning_logs:admin_portal' %}" class="dropdown-link">Admin Portal</a>
               {% endif %}
               <a href="{% url 'learning_logs:settings' %}" class="dropdown-link">Settings</a>
               <form method="post" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="dropdown-btn dropdown-btn-danger">Sign out</button>
+              </form>
             </div>
           </div>
         {% else %}
@@ -272,6 +279,7 @@
       </a>
     </div>
   </nav>
+
   {% if active_site_banner %}
     <div id="site-banner-{{ active_site_banner.id }}"
          data-banner-key="ll-banner-{{ active_site_banner.id }}-{{ active_site_banner.updated_at|date:'U' }}"
