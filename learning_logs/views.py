@@ -57,10 +57,17 @@ def _is_staff(user):
     return user.is_authenticated and user.is_staff
 
 
+def _admin_attempt_cache_key(user):
+    return f"admin_fail:{user.pk}"
+
+
+def _admin_attempts_locked(user):
+    return cache.get(_admin_attempt_cache_key(user), 0) >= 5
+
+
 def _record_failed_admin_attempt(request, username):
     """Track repeated failed admin attempts without logging raw password guesses."""
-    clean_user = (username or "").strip().lower() or "<anonymous>"
-    cache_key = f"admin_fail:{clean_user}"
+    cache_key = _admin_attempt_cache_key(request.user)
     failures = cache.get(cache_key, 0) + 1
     cache.set(cache_key, failures, timeout=900)
 
@@ -555,25 +562,39 @@ def whats_new(request):
     )
 
 
-PORTAL_UNLOCK_KEY = "admin_portal_unlocked"
+PORTAL_UNLOCK_KEY = "admin_portal_unlocked_user_id"
 
 
+@login_required
+@user_passes_test(_is_staff)
+@require_http_methods(["GET", "POST"])
 def admin_portal(request):
-    unlocked = bool(request.session.get(PORTAL_UNLOCK_KEY))
+    unlocked = request.session.get(PORTAL_UNLOCK_KEY) == request.user.pk
     latest_note = ReleaseNote.objects.order_by("-updated_at").first()
     banner = SiteBanner.objects.order_by("-updated_at").first()
-    actor = request.user if request.user.is_authenticated else None
-    actor_name = request.user.username if request.user.is_authenticated else "<anonymous>"
+    actor = request.user
+    actor_name = request.user.username
 
     if request.method == "POST":
         action = request.POST.get("action")
 
+        if action == "lock_portal":
+            request.session.pop(PORTAL_UNLOCK_KEY, None)
+            request.session.cycle_key()
+            messages.success(request, "Admin portal locked.")
+            return redirect("learning_logs:admin_portal")
+
         if action == "unlock_portal":
+            if _admin_attempts_locked(request.user):
+                messages.error(request, "Too many failed attempts. Try again in 15 minutes.")
+                return redirect("learning_logs:admin_portal")
+
             username = (request.POST.get("username") or "").strip() or actor_name
             password = request.POST.get("password") or ""
             if verify_passcode(password):
-                request.session[PORTAL_UNLOCK_KEY] = True
-                cache.delete(f"admin_fail:{username.lower()}")
+                request.session.cycle_key()
+                request.session[PORTAL_UNLOCK_KEY] = request.user.pk
+                cache.delete(_admin_attempt_cache_key(request.user))
                 AdminAccessLog.objects.create(
                     username_attempted=username,
                     user=actor,
@@ -645,6 +666,10 @@ def admin_portal(request):
             return redirect("learning_logs:admin_portal")
 
         if action == "verify_challenge":
+            if _admin_attempts_locked(request.user):
+                messages.error(request, "Too many failed attempts. Try again in 15 minutes.")
+                return redirect("learning_logs:admin_portal")
+
             username = (request.POST.get("username") or "").strip()
             password = request.POST.get("password") or ""
             user_check = authenticate(request, username=username, password=password)
@@ -655,7 +680,7 @@ def admin_portal(request):
                     f"Verification failed ({count} attempt(s) in current window). Logged without storing password.",
                 )
             else:
-                cache.delete(f"admin_fail:{username.lower()}")
+                cache.delete(_admin_attempt_cache_key(request.user))
                 messages.success(request, f"Verified staff credentials for {user_check.username}.")
             return redirect("learning_logs:admin_portal")
 
@@ -692,9 +717,11 @@ def admin_portal(request):
     )
 
 
+@login_required
+@user_passes_test(_is_staff)
 @require_POST
 def toggle_banner(request):
-    if not request.session.get(PORTAL_UNLOCK_KEY):
+    if request.session.get(PORTAL_UNLOCK_KEY) != request.user.pk:
         messages.error(request, "Unlock the admin portal first.")
         return redirect("learning_logs:admin_portal")
 
@@ -704,7 +731,7 @@ def toggle_banner(request):
         return redirect("learning_logs:admin_portal")
 
     banner.is_active = not banner.is_active
-    banner.updated_by = request.user if request.user.is_authenticated else None
+    banner.updated_by = request.user
     banner.save(update_fields=["is_active", "updated_by", "updated_at"])
     messages.success(request, "Banner is now LIVE." if banner.is_active else "Banner turned OFF.")
     return redirect("learning_logs:admin_portal")

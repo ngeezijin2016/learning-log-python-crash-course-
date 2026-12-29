@@ -21,7 +21,7 @@ Do **not** open a public issue for sensitive reports.
 ## Important Notes for Operators
 
 1. **Never commit** `db.sqlite3`, `.env`, or any file containing secrets.
-2. If a database or secret was ever committed, **rotate all passwords and the Django secret key** immediately and purge the sensitive data from git history (e.g. `git filter-repo` or BFG).
+2. If a database or secret was ever committed, **rotate all exposed credentials and keys** immediately (including database credentials, API keys, and superuser passwords) and purge the sensitive data from git history (e.g. `git filter-repo` or BFG).
 3. On Render (or similar), use a managed Postgres instance and set `DATABASE_URL`. The free-tier filesystem is ephemeral.
 4. Generate a fresh secret key for every environment:
 
