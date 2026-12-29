@@ -264,6 +264,16 @@
         <p><strong>Username:</strong> {{ user.username }}</p>
         <p><strong>Status:</strong> Active</p>
       </div>
+      <div>
+          <strong>Password</strong>
+          <p style="font-size: 12px; color: var(--text-secondary); margin: 2px 0 0 0;">
+            Update your account password.
+          </p>
+        </div>
+        <a href="{% url 'accounts:password_change' %}" class="btn-secondary" style="text-decoration: none;">
+          Change Password
+        </a>
+      </div>
     </div>
 
     <hr class="section-divider">
