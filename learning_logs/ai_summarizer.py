@@ -265,6 +265,30 @@ def stream_prompt_summary(
         yield _sse({"type": "done"})
         return
 
+    if re.fullmatch(r"/sudo airstrike(?:\s+.*)?", clean_prompt, re.IGNORECASE):
+        target = clean_prompt[len("/sudo airstrike"):].strip() or "hecker"
+        reply = (
+            f"Sudo airstrike: Airstrike to {target} complete. You're welcome.\n"
+            f"Payload: Used 1x nuclear bomb, 3x ballistic missiles, and 7x bread 🍞"
+        )
+        yield _sse({"type": "step", "step": 1, "text": f"Acquiring target: {target}..."})
+        yield _sse({
+            "type": "telemetry",
+            "layer": TOTAL_VISUAL_LAYERS,
+            "total_layers": TOTAL_VISUAL_LAYERS,
+            "temperature": temp,
+            "mode": "sudo",
+            "resolved_mode": "sudo",
+            "predicting_word": "bread",
+            "status": "Payload delivered",
+        })
+        yield _sse({"type": "token", "text": reply})
+        if callable(on_complete_assistant):
+            on_complete_assistant(clean_prompt, reply)
+        yield _sse({"type": "done"})
+        return
+
+
     wait = remaining_cooldown(user)
     if wait > 0:
         yield _sse({
