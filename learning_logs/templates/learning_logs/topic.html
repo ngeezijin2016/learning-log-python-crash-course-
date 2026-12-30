@@ -4,94 +4,43 @@
 {% csrf_token %}
 
 <style>
-  .topic-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
-  }
-
-  .entry-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .entry-card {
-    position: relative;
-    padding: 16px;
-    border: 1px solid var(--card-border);
-    border-radius: 8px;
-    background: var(--card-bg);
-    backdrop-filter: blur(16px);
-  }
-
-  .entry-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 8px;
-  }
-
-  .entry-meta {
+  .topic-heading-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    color: var(--text-secondary);
-    font-size: 13px;
-  }
-
-  .visibility-badge {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid var(--card-border);
-    color: var(--text-secondary);
-  }
-
-  .visibility-badge.is-public {
-    color: var(--accent-color);
-    border-color: rgba(0, 120, 212, 0.35);
-    background: rgba(0, 120, 212, 0.1);
+    gap: 8px;
   }
 
   .menu-wrap {
     position: relative;
-    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
   }
 
   .dots-btn {
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
     border-radius: 6px;
-    border: 1px solid transparent;
-    background: transparent;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
     color: var(--text-primary);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 18px;
+    font-size: 16px;
     line-height: 1;
   }
 
   .dots-btn:hover {
     background: rgba(128, 128, 128, 0.14);
-    border-color: var(--card-border);
   }
 
   .action-menu {
     display: none;
     position: absolute;
     right: 0;
-    top: 40px;
-    min-width: 190px;
+    top: 34px;
+    min-width: 180px;
     background: var(--card-bg);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
@@ -119,8 +68,6 @@
     font-weight: 600;
     color: var(--text-primary);
     cursor: pointer;
-    text-decoration: none;
-    box-sizing: border-box;
   }
 
   .action-item:hover:not(:disabled) {
@@ -132,12 +79,19 @@
     cursor: not-allowed;
   }
 
-  .action-item.danger {
-    color: #d13438;
+  .visibility-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--card-border);
+    color: var(--text-secondary);
   }
 
-  .action-item.danger:hover:not(:disabled) {
-    background: rgba(209, 52, 56, 0.15);
+  .visibility-pill.is-public {
+    color: var(--accent-color);
+    border-color: rgba(0, 120, 212, 0.35);
+    background: rgba(0, 120, 212, 0.1);
   }
 
   .share-toast {
@@ -165,38 +119,67 @@
   }
 </style>
 
-<div class="topic-header">
-  <h2 style="margin: 0;">Topic: {{ topic.text }}</h2>
-  <a href="{% url 'learning_logs:new_entry' topic.id %}" style="color: var(--accent-color); font-weight: 600; text-decoration: none;">
-    + New Entry
-  </a>
+<div class="topic-heading-row">
+  <p style="margin: 0;">Topic: {{ topic.text }}</p>
+  <span id="topic-badge-{{ topic.id }}" class="visibility-pill {% if topic.is_public %}is-public{% endif %}">
+    {% if topic.is_public %}Public{% else %}Private{% endif %}
+  </span>
+
+  <div class="menu-wrap">
+    <button type="button"
+            class="dots-btn"
+            aria-label="Topic sharing options"
+            aria-expanded="false"
+            onclick="toggleActionMenu(event, 'topic-menu-{{ topic.id }}', this)">
+      &#8942;
+    </button>
+
+    <div id="topic-menu-{{ topic.id }}" class="action-menu" role="menu">
+      <button type="button"
+              id="topic-toggle-btn-{{ topic.id }}"
+              class="action-item"
+              role="menuitem"
+              onclick="toggleTopicPublic({{ topic.id }})">
+        {% if topic.is_public %}Make Private{% else %}Make Public{% endif %}
+      </button>
+
+      <button type="button"
+              id="topic-copy-btn-{{ topic.id }}"
+              class="action-item"
+              role="menuitem"
+              data-share-url="{% if topic.is_public %}{{ request.scheme }}://{{ request.get_host }}{% url 'learning_logs:public_topic' topic.share_token %}{% endif %}"
+              {% if not topic.is_public %}disabled{% endif %}
+              onclick="copyShareLink('topic-copy-btn-{{ topic.id }}')">
+        Copy share link
+      </button>
+    </div>
+  </div>
 </div>
 
-<ul class="entry-list">
+<p>
+  <a href="{% url 'learning_logs:new_entry' topic.id %}">New Entry</a>
+</p>
+
+<p>Entries:</p>
+<ul>
   {% for entry in entries %}
-    <li class="entry-card">
-      <div class="entry-top">
-        <div class="entry-meta">
-          <span>{{ entry.date_added|date:'M d, Y H:i' }}</span>
-          <span id="entry-badge-{{ entry.id }}" class="visibility-badge {% if entry.is_public %}is-public{% endif %}">
-            {% if entry.is_public %}Public{% else %}Private{% endif %}
-          </span>
-        </div>
+    <li>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <p style="margin: 0;">{{ entry.date_added|date:'M d, Y H:i' }}</p>
+        <span id="entry-badge-{{ entry.id }}" class="visibility-pill {% if entry.is_public %}is-public{% endif %}">
+          {% if entry.is_public %}Public{% else %}Private{% endif %}
+        </span>
 
         <div class="menu-wrap">
           <button type="button"
                   class="dots-btn"
-                  aria-label="Entry actions"
+                  aria-label="Entry sharing options"
                   aria-expanded="false"
                   onclick="toggleActionMenu(event, 'entry-menu-{{ entry.id }}', this)">
             &#8942;
           </button>
 
           <div id="entry-menu-{{ entry.id }}" class="action-menu" role="menu">
-            <a href="{% url 'learning_logs:edit_entry' entry.id %}" class="action-item" role="menuitem">
-              Edit entry
-            </a>
-
             <button type="button"
                     id="entry-toggle-btn-{{ entry.id }}"
                     class="action-item"
@@ -211,24 +194,25 @@
                     role="menuitem"
                     data-share-url="{% if entry.is_public %}{{ request.scheme }}://{{ request.get_host }}{% url 'learning_logs:public_entry' entry.share_token %}{% endif %}"
                     {% if not entry.is_public %}disabled{% endif %}
-                    onclick="copyEntryShareLink({{ entry.id }})">
+                    onclick="copyShareLink('entry-copy-btn-{{ entry.id }}')">
               Copy share link
-            </button>
-
-            <button type="button"
-                    class="action-item danger"
-                    role="menuitem"
-                    onclick="closeAllActionMenus(); dissolveAndDelete({{ entry.id }}, this)">
-              Delete entry
             </button>
           </div>
         </div>
       </div>
 
-      <div>{{ entry.text|linebreaks }}</div>
+      <p>{{ entry.text|linebreaks }}</p>
+
+      <div class="entry-actions">
+        <a href="{% url 'learning_logs:edit_entry' entry.id %}" class="btn-edit">Edit</a>
+
+        <button type="button" class="btn-dust-delete" onclick="dissolveAndDelete({{ entry.id }}, this)">
+          Delete
+        </button>
+      </div>
     </li>
   {% empty %}
-    <li class="entry-card">There are no entries for this topic yet.</li>
+    <li>There are no entries for this topic yet.</li>
   {% endfor %}
 </ul>
 
@@ -306,10 +290,55 @@
     return ok;
   }
 
+  function syncShareMenu(prefix, id, data) {
+    const badge = document.getElementById(`${prefix}-badge-${id}`);
+    const toggleBtn = document.getElementById(`${prefix}-toggle-btn-${id}`);
+    const copyBtn = document.getElementById(`${prefix}-copy-btn-${id}`);
+
+    if (badge) {
+      badge.textContent = data.is_public ? 'Public' : 'Private';
+      badge.classList.toggle('is-public', Boolean(data.is_public));
+    }
+    if (toggleBtn) {
+      toggleBtn.textContent = data.is_public ? 'Make Private' : 'Make Public';
+    }
+    if (copyBtn) {
+      if (data.is_public && data.share_url) {
+        copyBtn.dataset.shareUrl = data.share_url;
+        copyBtn.disabled = false;
+      } else {
+        copyBtn.dataset.shareUrl = '';
+        copyBtn.disabled = true;
+      }
+    }
+  }
+
+  async function toggleTopicPublic(topicId) {
+    const toggleBtn = document.getElementById(`topic-toggle-btn-${topicId}`);
+    if (toggleBtn) toggleBtn.disabled = true;
+
+    try {
+      const response = await fetch(`/topics/${topicId}/toggle-public/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': getCookie('csrftoken'),
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) throw new Error('Toggle failed');
+      const data = await response.json();
+      syncShareMenu('topic', topicId, data);
+      showShareToast(data.is_public ? 'Topic is now public.' : 'Topic is now private.');
+    } catch (_) {
+      showShareToast('Could not update sharing setting.');
+    } finally {
+      if (toggleBtn) toggleBtn.disabled = false;
+      closeAllActionMenus();
+    }
+  }
+
   async function toggleEntryPublic(entryId) {
     const toggleBtn = document.getElementById(`entry-toggle-btn-${entryId}`);
-    const copyBtn = document.getElementById(`entry-copy-btn-${entryId}`);
-    const badge = document.getElementById(`entry-badge-${entryId}`);
     if (toggleBtn) toggleBtn.disabled = true;
 
     try {
@@ -322,23 +351,7 @@
       });
       if (!response.ok) throw new Error('Toggle failed');
       const data = await response.json();
-
-      if (badge) {
-        badge.textContent = data.is_public ? 'Public' : 'Private';
-        badge.classList.toggle('is-public', Boolean(data.is_public));
-      }
-      if (toggleBtn) {
-        toggleBtn.textContent = data.is_public ? 'Make Private' : 'Make Public';
-      }
-      if (copyBtn) {
-        if (data.is_public && data.share_url) {
-          copyBtn.dataset.shareUrl = data.share_url;
-          copyBtn.disabled = false;
-        } else {
-          copyBtn.dataset.shareUrl = '';
-          copyBtn.disabled = true;
-        }
-      }
+      syncShareMenu('entry', entryId, data);
       showShareToast(data.is_public ? 'Entry is now public.' : 'Entry is now private.');
     } catch (_) {
       showShareToast('Could not update sharing setting.');
@@ -348,9 +361,9 @@
     }
   }
 
-  async function copyEntryShareLink(entryId) {
-    const copyBtn = document.getElementById(`entry-copy-btn-${entryId}`);
-    const url = copyBtn ? copyBtn.dataset.shareUrl : '';
+  async function copyShareLink(btnId) {
+    const btn = document.getElementById(btnId);
+    const url = btn ? btn.dataset.shareUrl : '';
     if (!url) return;
     try {
       const copied = await copyTextToClipboard(url);
@@ -365,7 +378,6 @@
   const canvas = document.getElementById('dust-canvas');
   const ctx = canvas.getContext('2d');
   let particles = [];
-  let animating = false;
 
   function resizeCanvas() {
     canvas.width = window.innerWidth;
@@ -404,8 +416,7 @@
     card.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
     card.style.opacity = '0';
     card.style.transform = 'scale(0.95)';
-    const dotsBtn = card.querySelector('.dots-btn');
-    if (dotsBtn) dotsBtn.disabled = true;
+    button.disabled = true;
 
     fetch(`/delete_entry_ajax/${entryId}/`, {
       method: 'POST',
@@ -421,7 +432,7 @@
     }).catch(() => {
       card.style.opacity = '';
       card.style.transform = '';
-      if (dotsBtn) dotsBtn.disabled = false;
+      button.disabled = false;
       window.alert('Could not delete this entry. Please try again.');
     });
 
@@ -430,6 +441,8 @@
       requestAnimationFrame(renderParticles);
     }
   }
+
+  let animating = false;
 
   function renderParticles() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -458,4 +471,5 @@
     }
   }
 </script>
+
 {% endblock content %}
