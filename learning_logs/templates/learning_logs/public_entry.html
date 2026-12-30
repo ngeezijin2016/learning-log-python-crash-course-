@@ -1,0 +1,11 @@
+{% extends 'learning_logs/base.html' %}
+
+{% block content %}
+  <p style="color: var(--text-secondary); font-size: 13px;">Topic: {{ topic.text }}</p>
+  <div style="padding: 16px; border: 1px solid var(--card-border); border-radius: 8px; background: var(--card-bg);">
+    <div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 8px;">
+      {{ entry.date_added|date:'M d, Y H:i' }}
+    </div>
+    <div>{{ entry.text|linebreaks }}</div>
+  </div>
+{% endblock content %}

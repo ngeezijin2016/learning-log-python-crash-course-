@@ -1,0 +1,17 @@
+{% extends 'learning_logs/base.html' %}
+
+{% block content %}
+  <h2>{{ topic.text }}</h2>
+  <p style="color: var(--text-secondary); font-size: 13px;">Shared public topic</p>
+
+  {% for entry in entries %}
+    <div style="margin-bottom: 16px; padding: 14px; border: 1px solid var(--card-border); border-radius: 8px; background: var(--card-bg);">
+      <div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 6px;">
+        {{ entry.date_added|date:'M d, Y H:i' }}
+      </div>
+      <div>{{ entry.text|linebreaks }}</div>
+    </div>
+  {% empty %}
+    <p>No public entries in this topic yet.</p>
+  {% endfor %}
+{% endblock content %}
