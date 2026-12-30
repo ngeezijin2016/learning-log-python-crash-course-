@@ -4,31 +4,58 @@ import uuid
 from django.db import migrations, models
 
 
+def backfill_share_tokens(apps, schema_editor):
+    for model_name in ("entry", "topic"):
+        Model = apps.get_model("learning_logs", model_name)
+        seen = set()
+        for obj in Model.objects.order_by("pk"):
+            token = getattr(obj, "share_token", None)
+            if not token or token in seen:
+                while True:
+                    token = uuid.uuid4()
+                    if token not in seen:
+                        break
+                obj.share_token = token
+                obj.save(update_fields=["share_token"])
+            seen.add(token)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('learning_logs', '0007_adminaccesslog_releasenote_sitebanner'),
+        ("learning_logs", "0007_adminaccesslog_releasenote_sitebanner"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='entry',
-            name='is_public',
+            model_name="entry",
+            name="is_public",
             field=models.BooleanField(db_index=True, default=False),
         ),
         migrations.AddField(
-            model_name='entry',
-            name='share_token',
+            model_name="entry",
+            name="share_token",
+            field=models.UUIDField(editable=False, null=True),
+        ),
+        migrations.AddField(
+            model_name="topic",
+            name="is_public",
+            field=models.BooleanField(db_index=True, default=False),
+        ),
+        migrations.AddField(
+            model_name="topic",
+            name="share_token",
+            field=models.UUIDField(editable=False, null=True),
+        ),
+        migrations.RunPython(backfill_share_tokens, migrations.RunPython.noop),
+        migrations.AlterField(
+            model_name="entry",
+            name="share_token",
             field=models.UUIDField(default=uuid.uuid4, editable=False, unique=True),
         ),
-        migrations.AddField(
-            model_name='topic',
-            name='is_public',
-            field=models.BooleanField(db_index=True, default=False),
-        ),
-        migrations.AddField(
-            model_name='topic',
-            name='share_token',
+        migrations.AlterField(
+            model_name="topic",
+            name="share_token",
             field=models.UUIDField(default=uuid.uuid4, editable=False, unique=True),
         ),
     ]
