@@ -34,4 +34,8 @@ urlpatterns = [
     path("whats-new/", views.whats_new, name="whats_new"),
     path("portal/", views.admin_portal, name="admin_portal"),
     path("portal/banner/toggle/", views.toggle_banner, name="toggle_banner"),
+    path("topics/<int:topic_id>/toggle-public/", views.toggle_topic_public_ajax, name="toggle_topic_public_ajax"),
+    path("entries/<int:entry_id>/toggle-public/", views.toggle_entry_public_ajax, name="toggle_entry_public_ajax"),
+    path("s/t/<uuid:share_token>/", views.public_topic, name="public_topic"),
+    path("s/e/<uuid:share_token>/", views.public_entry, name="public_entry"),
 ]

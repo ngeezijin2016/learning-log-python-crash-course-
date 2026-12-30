@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import User
+import uuid
 
 class Topic(models.Model):
     """A topic that the user is learning about"""
@@ -14,6 +15,8 @@ class Topic(models.Model):
         on_delete=models.SET_NULL,
         related_name="topics",
     )
+    is_public = models.BooleanField(default=False, db_index=True)
+    share_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
 
     def __str__(self):
         return self.text
@@ -24,6 +27,8 @@ class Entry(models.Model):
     topic = models.ForeignKey(Topic, on_delete=models.CASCADE)
     text = models.TextField()
     date_added = models.DateTimeField(auto_now_add=True)
+    is_public = models.BooleanField(default=False, db_index=True)
+    share_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
 
     class Meta:
         verbose_name_plural = 'entries'

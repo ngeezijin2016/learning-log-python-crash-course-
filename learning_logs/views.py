@@ -1,14 +1,17 @@
 import json
+import os
 import re
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.hashers import check_password
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .ai_summarizer import (
@@ -43,8 +46,6 @@ from .space import (
 
 User = get_user_model()
 
-import os
-from django.contrib.auth.hashers import check_password
 
 def verify_passcode(raw_password: str) -> bool:
     stored_hash = os.environ.get("ADMIN_PORTAL_PASSCODE_HASH", "")
@@ -268,6 +269,87 @@ def delete_topic_ajax(request, topic_id):
 
     topic_obj.delete()
     return JsonResponse({"status": "success", "topic_id": topic_id})
+
+
+@login_required
+@require_POST
+def toggle_topic_public_ajax(request, topic_id):
+    """Toggle a topic's public visibility and return its share URL."""
+    topic_obj = get_object_or_404(Topic, id=topic_id)
+    if topic_obj.owner != request.user:
+        raise Http404
+
+    topic_obj.is_public = not topic_obj.is_public
+    topic_obj.save(update_fields=["is_public"])
+
+    share_url = (
+        request.build_absolute_uri(
+            reverse("learning_logs:public_topic", args=[topic_obj.share_token])
+        )
+        if topic_obj.is_public
+        else None
+    )
+    return JsonResponse(
+        {
+            "status": "success",
+            "topic_id": topic_obj.id,
+            "is_public": topic_obj.is_public,
+            "share_url": share_url,
+        }
+    )
+
+
+@login_required
+@require_POST
+def toggle_entry_public_ajax(request, entry_id):
+    """Toggle an entry's public visibility and return its share URL."""
+    entry_obj = get_object_or_404(Entry, id=entry_id)
+    if entry_obj.topic.owner != request.user:
+        raise Http404
+
+    entry_obj.is_public = not entry_obj.is_public
+    entry_obj.save(update_fields=["is_public"])
+
+    share_url = (
+        request.build_absolute_uri(
+            reverse("learning_logs:public_entry", args=[entry_obj.share_token])
+        )
+        if entry_obj.is_public
+        else None
+    )
+    return JsonResponse(
+        {
+            "status": "success",
+            "entry_id": entry_obj.id,
+            "is_public": entry_obj.is_public,
+            "share_url": share_url,
+        }
+    )
+
+
+def public_topic(request, share_token):
+    """Read-only public view for a shared topic and its public entries."""
+    topic_obj = get_object_or_404(Topic, share_token=share_token, is_public=True)
+    entries_qs = topic_obj.entry_set.filter(is_public=True).order_by("-date_added")
+    return render(
+        request,
+        "learning_logs/public_topic.html",
+        {"topic": topic_obj, "entries": entries_qs},
+    )
+
+
+def public_entry(request, share_token):
+    """Read-only public view for a shared entry."""
+    entry_obj = get_object_or_404(
+        Entry.objects.select_related("topic"),
+        share_token=share_token,
+        is_public=True,
+    )
+    return render(
+        request,
+        "learning_logs/public_entry.html",
+        {"entry": entry_obj, "topic": entry_obj.topic},
+    )
 
 
 @login_required
