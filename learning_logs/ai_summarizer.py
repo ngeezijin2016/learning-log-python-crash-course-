@@ -130,8 +130,10 @@ def parse_mentions_from_prompt(prompt: str, topic_id=None, entry_id=None):
     return clean_prompt.strip(), topic_id, entry_id
 
 
-def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
-    """Pulls the logged-in user's topics and/or specific entry from Django's database."""
+def fetch_user_logs_with_access(user, topic_id=None, entry_id=None) -> tuple[str, list[dict]]:
+    """Pulls user logs and returns (logs_text, ordered_access_events)."""
+    accessed: list[dict] = []
+
     if entry_id:
         entry = (
             Entry.objects.filter(id=entry_id, topic__owner=user)
@@ -139,9 +141,24 @@ def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
             .first()
         )
         if not entry:
-            return ""
+            return "", accessed
         date_str = entry.date_added.strftime("%Y-%m-%d")
-        return f"=== Topic: {entry.topic.text} ===\n[Entry {entry.id} | {date_str}] {entry.text}"   
+        snippet = " ".join(entry.text.split())
+        accessed.append({
+            "kind": "topic",
+            "topic_id": entry.topic.id,
+            "topic_title": entry.topic.text,
+        })
+        accessed.append({
+            "kind": "entry",
+            "topic_id": entry.topic.id,
+            "topic_title": entry.topic.text,
+            "entry_id": entry.id,
+            "date": date_str,
+            "snippet": snippet[:80] + ("..." if len(snippet) > 80 else ""),
+        })
+        text = f"=== Topic: {entry.topic.text} ===\n[Entry {entry.id} | {date_str}] {entry.text}"
+        return text, accessed
 
     topics_qs = Topic.objects.filter(owner=user).prefetch_related("entry_set")
     if topic_id:
@@ -149,19 +166,33 @@ def fetch_user_logs_text(user, topic_id=None, entry_id=None) -> str:
 
     topics = list(topics_qs)
     if not topics:
-        return ""
+        return "", accessed
 
     lines = []
     for topic in topics:
         lines.append(f"=== Topic: {topic.text} ===")
+        accessed.append({
+            "kind": "topic",
+            "topic_id": topic.id,
+            "topic_title": topic.text,
+        })
         entries = sorted(topic.entry_set.all(), key=lambda e: e.date_added, reverse=True)[:20]
         if not entries:
             lines.append("(No entries yet)")
         for entry in entries:
             date_str = entry.date_added.strftime("%Y-%m-%d")
-            lines.append(f"[Entry {entry.id} | {date_str}] {entry.text}")   
+            snippet = " ".join(entry.text.split())
+            lines.append(f"[Entry {entry.id} | {date_str}] {entry.text}")
+            accessed.append({
+                "kind": "entry",
+                "topic_id": topic.id,
+                "topic_title": topic.text,
+                "entry_id": entry.id,
+                "date": date_str,
+                "snippet": snippet[:80] + ("..." if len(snippet) > 80 else ""),
+            })
 
-    return "\n".join(lines)
+    return "\n".join(lines), accessed
 
 
 def _clamp_temperature(temp) -> float:

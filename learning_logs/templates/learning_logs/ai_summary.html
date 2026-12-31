@@ -293,10 +293,50 @@
   .ai-thinking-box {
     display: none;
     margin-bottom: 12px;
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px dashed rgba(128, 128, 128, 0.4);
     padding: 10px 14px;
     font-size: 0.85rem;
+  }
+  .ai-access-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .ai-access-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(59, 130, 246, 0.32);
+    background: rgba(59, 130, 246, 0.09);
+    font-size: 0.82rem;
+    line-height: 1.35;
+    animation: aiPillIn 0.18s ease-out;
+  }
+  .ai-access-pill.is-entry {
+    margin-left: 14px;
+    border-color: rgba(45, 212, 191, 0.35);
+    background: rgba(45, 212, 191, 0.09);
+  }
+  .ai-access-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    opacity: 0.82;
+    flex-shrink: 0;
+  }
+  .ai-access-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @keyframes aiPillIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
   }
   .ai-thinking-content {
     margin-top: 8px;
@@ -305,6 +345,9 @@
     overflow-y: auto;
     font-family: monospace;
     font-size: 0.82rem;
+  }
+  .ai-thinking-content:empty {
+    display: none;
   }
   .ai-output {
     line-height: 1.65;
@@ -813,6 +856,7 @@
       </div>
       <details class="ai-thinking-box" open>
         <summary class="ai-thinking-label">AI Thinking Process</summary>
+        <div class="ai-access-list" aria-label="Accessed topics and entries"></div>
         <div class="ai-thinking-content"></div>
       </details>
       <div class="ai-output"></div>
@@ -898,6 +942,7 @@
       card,
       outputEl: card.querySelector('.ai-output'),
       thinkingBox: card.querySelector('.ai-thinking-box'),
+      accessListEl: card.querySelector('.ai-access-list'),
       thinkingText: card.querySelector('.ai-thinking-content'),
       thinkingLabel: card.querySelector('.ai-thinking-label'),
       setRawText(t) { latestRawText = t; },
@@ -970,6 +1015,7 @@
     const turn = createTurnCard(prompt, mode);
     let rawSummary = '';
     let rawThinking = '';
+    let accessCount = 0;
     sendBtnEl.disabled = true;
 
     const params = new URLSearchParams({ prompt, mode });
@@ -987,6 +1033,26 @@
         window.history.replaceState({}, '', nextUrl);
       } else if (data.type === 'step') {
         turn.setStep(data.step);
+      } else if (data.type === 'access') {
+        turn.thinkingBox.style.display = 'block';
+        accessCount += 1;
+        const isEntry = data.kind === 'entry';
+        const pill = document.createElement('div');
+        pill.className = `ai-access-pill ${isEntry ? 'is-entry' : 'is-topic'}`;
+        if (isEntry) {
+          const meta = [data.date, data.snippet].filter(Boolean).join(' — ');
+          pill.innerHTML = `
+            <span class="ai-access-tag">Entry #${escapeHtml(data.entry_id)}</span>
+            <span class="ai-access-detail" title="${escapeHtml(data.topic_title || '')}: ${escapeHtml(meta)}">${escapeHtml(data.topic_title || '')}${meta ? ` — ${escapeHtml(meta)}` : ''}</span>
+          `;
+        } else {
+          pill.innerHTML = `
+            <span class="ai-access-tag">Topic #${escapeHtml(data.topic_id)}</span>
+            <span class="ai-access-detail" title="${escapeHtml(data.topic_title || '')}">${escapeHtml(data.topic_title || '')}</span>
+          `;
+        }
+        turn.accessListEl.appendChild(pill);
+        turn.thinkingLabel.textContent = `AI Thinking Process (${accessCount} accessed)`;
       } else if (data.type === 'thinking') {
         turn.thinkingBox.style.display = 'block';
         rawThinking += data.text;
@@ -998,7 +1064,7 @@
       } else if (data.type === 'done') {
         turn.finishSteps();
         turn.showSaveAction();
-        if (rawThinking) turn.thinkingBox.removeAttribute('open');
+        if (rawThinking || accessCount) turn.thinkingBox.removeAttribute('open');
         sendBtnEl.disabled = false;
         evtSource.close();
         activeSource = null;
