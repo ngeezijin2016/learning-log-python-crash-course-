@@ -1,3 +1,4 @@
+
 {% extends 'learning_logs/base.html' %}
 
 {% block content %}
@@ -8,7 +9,14 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     margin-bottom: 18px;
+  }
+
+  .topics-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
 
   .topic-list {
@@ -122,6 +130,8 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--text-primary);
+    text-decoration: none;
+    box-sizing: border-box;
     cursor: pointer;
   }
 
@@ -140,6 +150,79 @@
 
   .action-item.danger:hover:not(:disabled) {
     background: rgba(209, 52, 56, 0.15);
+  }
+
+  .upload-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(4px);
+    z-index: 2000;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .upload-backdrop.open {
+    display: flex;
+  }
+
+  .upload-modal {
+    width: 100%;
+    max-width: 440px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+  }
+
+  .upload-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .upload-input,
+  .upload-select {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--card-border);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+
+  .upload-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .btn-secondary,
+  .btn-primary {
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--card-border);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text-primary);
+  }
+
+  .btn-primary {
+    background: var(--accent-color);
+    border-color: var(--accent-color);
+    color: #fff;
   }
 
   .share-toast {
@@ -167,11 +250,43 @@
   }
 </style>
 
+{% if messages %}
+  <ul style="list-style: none; padding: 0; margin: 0 0 14px;">
+    {% for message in messages %}
+      <li style="padding: 8px 12px; border-radius: 6px; border: 1px solid var(--card-border); background: var(--card-bg); margin-bottom: 6px; font-size: 13px;">
+        {{ message }}
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
 <div class="topics-header">
   <h2 style="margin: 0;">Topics</h2>
-  <a href="{% url 'learning_logs:new_topic' %}" style="color: var(--accent-color); font-weight: 600; text-decoration: none;">
-    + Add a new topic
-  </a>
+
+  <div class="topics-header-actions">
+    <a href="{% url 'learning_logs:new_topic' %}" style="color: var(--accent-color); font-weight: 600; text-decoration: none;">
+      + Add a new topic
+    </a>
+
+    <div class="menu-wrap">
+      <button type="button"
+              class="dots-btn"
+              aria-label="Topics page actions"
+              aria-expanded="false"
+              onclick="toggleActionMenu(event, 'topics-page-menu', this)">
+        &#8942;
+      </button>
+
+      <div id="topics-page-menu" class="action-menu" role="menu">
+        <button type="button"
+                class="action-item"
+                role="menuitem"
+                onclick="closeAllActionMenus(); openUploadModal();">
+          Upload (.llt / .lle)
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <ul class="topic-list">
@@ -214,6 +329,12 @@
             Copy share link
           </button>
 
+          <a class="action-item"
+             role="menuitem"
+             href="{% url 'learning_logs:export_topic_llt' topic.id %}">
+            Download (.llt)
+          </a>
+
           <button type="button"
                   class="action-item danger"
                   role="menuitem"
@@ -227,6 +348,39 @@
     <li class="topic-card">No topics have been added yet.</li>
   {% endfor %}
 </ul>
+
+<div id="upload-modal-backdrop" class="upload-backdrop" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
+  <div class="upload-modal">
+    <h3 id="upload-modal-title" style="margin: 0 0 12px;">Upload Learning Log File</h3>
+    <form method="post" action="{% url 'learning_logs:import_log_file' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <label class="upload-field">
+        <span>File (.llt topic or .lle entry)</span>
+        <input type="file"
+               name="file"
+               accept=".llt,.lle,application/json"
+               class="upload-input"
+               required>
+      </label>
+
+      <label class="upload-field">
+        <span>Target topic (for .lle entry uploads)</span>
+        <select name="target_topic_id" class="upload-select">
+          <option value="">Create "Imported Entries" topic if needed</option>
+          {% for t in topics %}
+            <option value="{{ t.id }}">{{ t.text }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <div class="upload-actions">
+        <button type="button" class="btn-secondary" onclick="closeUploadModal()">Cancel</button>
+        <button type="submit" class="btn-primary">Upload</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <div id="share-toast" class="share-toast" role="status" aria-live="polite"></div>
 <canvas id="dust-canvas" style="position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9999;"></canvas>
@@ -266,6 +420,20 @@
     }
   }
 
+  function openUploadModal() {
+    const backdrop = document.getElementById('upload-modal-backdrop');
+    if (backdrop) backdrop.classList.add('open');
+  }
+
+  function closeUploadModal() {
+    const backdrop = document.getElementById('upload-modal-backdrop');
+    if (backdrop) backdrop.classList.remove('open');
+  }
+
+  document.getElementById('upload-modal-backdrop').addEventListener('click', (event) => {
+    if (event.target.id === 'upload-modal-backdrop') closeUploadModal();
+  });
+
   document.addEventListener('click', (event) => {
     if (!event.target.closest('.menu-wrap')) {
       closeAllActionMenus();
@@ -273,7 +441,10 @@
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeAllActionMenus();
+    if (event.key === 'Escape') {
+      closeAllActionMenus();
+      closeUploadModal();
+    }
   });
 
   async function copyTextToClipboard(text) {
@@ -439,4 +610,5 @@
     }
   }
 </script>
+
 {% endblock content %}

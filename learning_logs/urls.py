@@ -38,4 +38,7 @@ urlpatterns = [
     path("entries/<int:entry_id>/toggle-public/", views.toggle_entry_public_ajax, name="toggle_entry_public_ajax"),
     path("s/t/<uuid:share_token>/", views.public_topic, name="public_topic"),
     path("s/e/<uuid:share_token>/", views.public_entry, name="public_entry"),
+    path("topics/<int:topic_id>/export.llt", views.export_topic_llt, name="export_topic_llt"),
+    path("entries/<int:entry_id>/export.lle", views.export_entry_lle, name="export_entry_lle"),
+    path("topics/import/", views.import_log_file, name="import_log_file"),
 ]

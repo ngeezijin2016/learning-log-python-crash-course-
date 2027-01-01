@@ -43,6 +43,112 @@ from .space import (
     rename_space,
     set_pomodoro,
 )
+import re
+from django.utils.dateparse import parse_datetime
+from django.views.decorators.http import require_POST
+
+def _safe_filename(label: str, ext: str) -> str:
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", (label or "export").strip()).strip("-") or "export"
+    return f"{slug[:60]}.{ext}"
+
+@login_required
+def export_topic_llt(request, topic_id):
+    topic_obj = get_object_or_404(Topic, id=topic_id, owner=request.user)
+    entries = [
+        {
+            "text": e.text,
+            "date_added": e.date_added.isoformat(),
+            "is_public": e.is_public,
+        }
+        for e in topic_obj.entry_set.order_by("date_added", "id")
+    ]
+    payload = {
+        "format": "learning_logs.topic",
+        "version": 1,
+        "topic": {"text": topic_obj.text, "is_public": False},
+        "entries": entries,
+    }
+    resp = HttpResponse(
+        json.dumps(payload, indent=2, ensure_ascii=False),
+        content_type="application/json; charset=utf-8",
+    )
+    resp["Content-Disposition"] = f'attachment; filename="{_safe_filename(topic_obj.text, "llt")}"'
+    return resp
+
+@login_required
+def export_entry_lle(request, entry_id):
+    entry_obj = get_object_or_404(Entry.objects.select_related("topic"), id=entry_id, topic__owner=request.user)
+    payload = {
+        "format": "learning_logs.entry",
+        "version": 1,
+        "entry": {
+            "text": entry_obj.text,
+            "date_added": entry_obj.date_added.isoformat(),
+            "is_public": False,
+        },
+    }
+    resp = HttpResponse(
+        json.dumps(payload, indent=2, ensure_ascii=False),
+        content_type="application/json; charset=utf-8",
+    )
+    resp["Content-Disposition"] = f'attachment; filename="{_safe_filename(f"entry-{entry_obj.id}", "lle")}"'
+    return resp
+
+@login_required
+@require_POST
+def import_log_file(request):
+    upload = request.FILES.get("file")
+    if not upload or upload.size > 2 * 1024 * 1024:
+        messages.error(request, "Choose a valid .llt or .lle file (max 2 MB).")
+        return redirect("learning_logs:topics")
+
+    filename = (upload.name or "").lower()
+    try:
+        data = json.loads(upload.read().decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        messages.error(request, "Invalid file encoding or JSON structure.")
+        return redirect("learning_logs:topics")
+
+    fmt = data.get("format")
+    target_topic_id = request.POST.get("target_topic_id")
+
+    with transaction.atomic():
+        if fmt == "learning_logs.topic" or filename.endswith(".llt"):
+            topic_title = str((data.get("topic") or {}).get("text") or "").strip()[:200]
+            if not topic_title:
+                messages.error(request, "Missing topic title in .llt file.")
+                return redirect("learning_logs:topics")
+            created_topic = Topic.objects.create(owner=request.user, text=topic_title, is_public=False)
+            for item in data.get("entries") or []:
+                text = str((item or {}).get("text") or "").strip()
+                if text:
+                    entry = Entry.objects.create(topic=created_topic, text=text, is_public=False)
+                    dt = parse_datetime(str((item or {}).get("date_added") or ""))
+                    if dt:
+                        Entry.objects.filter(pk=entry.pk).update(date_added=dt)
+            messages.success(request, f'Imported topic "{created_topic.text}".')
+            return redirect("learning_logs:topic", topic_id=created_topic.id)
+
+        if fmt == "learning_logs.entry" or filename.endswith(".lle"):
+            entry_text = str((data.get("entry") or {}).get("text") or "").strip()
+            if not entry_text:
+                messages.error(request, "Missing entry text in .lle file.")
+                return redirect("learning_logs:topics")
+
+            if target_topic_id:
+                target_topic = get_object_or_404(Topic, id=target_topic_id, owner=request.user)
+            else:
+                target_topic = Topic.objects.create(owner=request.user, text="Imported Entries", is_public=False)
+
+            entry = Entry.objects.create(topic=target_topic, text=entry_text, is_public=False)
+            dt = parse_datetime(str((data.get("entry") or {}).get("date_added") or ""))
+            if dt:
+                Entry.objects.filter(pk=entry.pk).update(date_added=dt)
+            messages.success(request, f'Imported entry into "{target_topic.text}".')
+            return redirect("learning_logs:topic", topic_id=target_topic.id)
+
+    messages.error(request, "Unsupported .llt / .lle format.")
+    return redirect("learning_logs:topics")
 
 User = get_user_model()
 

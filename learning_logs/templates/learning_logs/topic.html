@@ -40,7 +40,7 @@
     position: absolute;
     right: 0;
     top: 34px;
-    min-width: 180px;
+    min-width: 190px;
     background: var(--card-bg);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
@@ -67,6 +67,8 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--text-primary);
+    text-decoration: none;
+    box-sizing: border-box;
     cursor: pointer;
   }
 
@@ -119,6 +121,16 @@
   }
 </style>
 
+{% if messages %}
+  <ul style="list-style: none; padding: 0; margin: 0 0 14px;">
+    {% for message in messages %}
+      <li style="padding: 8px 12px; border-radius: 6px; border: 1px solid var(--card-border); background: var(--card-bg); margin-bottom: 6px; font-size: 13px;">
+        {{ message }}
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
 <div class="topic-heading-row">
   <p style="margin: 0;">Topic: {{ topic.text }}</p>
   <span id="topic-badge-{{ topic.id }}" class="visibility-pill {% if topic.is_public %}is-public{% endif %}">
@@ -128,7 +140,7 @@
   <div class="menu-wrap">
     <button type="button"
             class="dots-btn"
-            aria-label="Topic sharing options"
+            aria-label="Topic actions"
             aria-expanded="false"
             onclick="toggleActionMenu(event, 'topic-menu-{{ topic.id }}', this)">
       &#8942;
@@ -152,6 +164,12 @@
               onclick="copyShareLink('topic-copy-btn-{{ topic.id }}')">
         Copy share link
       </button>
+
+      <a class="action-item"
+         role="menuitem"
+         href="{% url 'learning_logs:export_topic_llt' topic.id %}">
+        Download (.llt)
+      </a>
     </div>
   </div>
 </div>
@@ -173,7 +191,7 @@
         <div class="menu-wrap">
           <button type="button"
                   class="dots-btn"
-                  aria-label="Entry sharing options"
+                  aria-label="Entry actions"
                   aria-expanded="false"
                   onclick="toggleActionMenu(event, 'entry-menu-{{ entry.id }}', this)">
             &#8942;
@@ -197,6 +215,12 @@
                     onclick="copyShareLink('entry-copy-btn-{{ entry.id }}')">
               Copy share link
             </button>
+
+            <a class="action-item"
+               role="menuitem"
+               href="{% url 'learning_logs:export_entry_lle' entry.id %}">
+              Download (.lle)
+            </a>
           </div>
         </div>
       </div>
