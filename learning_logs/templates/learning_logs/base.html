@@ -280,6 +280,22 @@
     </div>
   </nav>
 
+  {% if messages %}
+  <ul style="list-style: none; padding: 0; margin: 0 0 14px;">
+    {% for message in messages %}
+      <li style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--card-border); background: var(--card-bg); margin-bottom: 6px; font-size: 13px;">
+        <span>{{ message }}</span>
+        <button type="button"
+                aria-label="Dismiss message"
+                onclick="this.parentElement.remove()"
+                style="background: transparent; border: 1px solid var(--card-border); color: var(--text-primary); border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 12px;">
+          Dismiss
+        </button>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
   {% if active_site_banner %}
     <div id="site-banner-{{ active_site_banner.id }}"
          data-banner-key="ll-banner-{{ active_site_banner.id }}-{{ active_site_banner.updated_at|date:'U' }}"
