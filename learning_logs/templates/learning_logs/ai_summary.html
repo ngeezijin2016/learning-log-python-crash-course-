@@ -13,6 +13,7 @@
     align-items: stretch;
   }
 
+  /* Sidebar */
   .ai-sidebar {
     width: 264px;
     flex-shrink: 0;
@@ -37,8 +38,19 @@
     align-items: center;
   }
   .ai-shell.sidebar-collapsed .ai-new-chat-btn,
-  .ai-shell.sidebar-collapsed .ai-thread-list { display: none; }
-  .ai-sidebar-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ai-shell.sidebar-collapsed .ai-thread-list {
+    display: none;
+  }
+  .ai-shell.sidebar-collapsed .ai-sidebar-top {
+    width: 100%;
+    justify-content: center;
+  }
+  .ai-sidebar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
   .ai-new-chat-btn {
     flex: 1;
     border: 1px solid rgba(128, 128, 128, 0.32);
@@ -50,8 +62,15 @@
     font-weight: 600;
     text-align: center;
     text-decoration: none;
+    white-space: nowrap;
   }
-  .ai-thread-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+  .ai-thread-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
   .ai-thread-row {
     display: flex;
     align-items: center;
@@ -60,15 +79,65 @@
     border-radius: 10px;
     padding: 7px 10px;
     font-size: 0.86rem;
+    border: 1px solid transparent;
   }
-  .ai-thread-row.active { background: rgba(0, 120, 212, 0.16); font-weight: 600; }
-  .ai-thread-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; color: inherit; text-decoration: none; }
-  .ai-thread-del { border: 0; background: transparent; color: inherit; opacity: 0.55; cursor: pointer; }
+  .ai-thread-row:hover {
+    background: rgba(128, 128, 128, 0.12);
+  }
+  .ai-thread-row.active {
+    background: rgba(0, 120, 212, 0.16);
+    border-color: rgba(0, 120, 212, 0.38);
+    font-weight: 600;
+  }
+  .ai-thread-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    color: inherit;
+    text-decoration: none;
+  }
+  .ai-thread-del {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    opacity: 0.55;
+    cursor: pointer;
+    font-size: 0.82rem;
+    padding: 2px 5px;
+    border-radius: 6px;
+  }
+  .ai-thread-del:hover {
+    opacity: 1;
+    background: rgba(220, 38, 38, 0.16);
+    color: #dc2626;
+  }
 
-  .ai-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .ai-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-  .ai-title-group { display: flex; align-items: center; gap: 10px; }
-  .ai-sidebar-toggle, .ai-back-btn {
+  /* Main Chat Column */
+  .ai-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .ai-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .ai-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .ai-title-group h2 {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+  .ai-sidebar-toggle,
+  .ai-back-btn {
     border: 1px solid rgba(128, 128, 128, 0.35);
     background: transparent;
     color: inherit;
@@ -76,8 +145,19 @@
     padding: 6px 12px;
     text-decoration: none;
     cursor: pointer;
+    font-size: 0.88rem;
+  }
+  .ai-sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    flex-shrink: 0;
   }
 
+  /* Centered Empty State */
   .ai-empty-state {
     flex: 1;
     display: flex;
@@ -88,8 +168,28 @@
     padding: 48px 16px;
     gap: 14px;
   }
-  .ai-empty-icon { width: 64px; height: 64px; border-radius: 18px; object-fit: contain; }
-  .ai-starter-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .ai-empty-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    object-fit: contain;
+    margin: 0 auto;
+    box-shadow: 0 10px 28px rgba(0, 120, 212, 0.22);
+  }
+  .ai-empty-heading {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .ai-starter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
   .ai-chip {
     border: 1px solid rgba(128, 128, 128, 0.3);
     background: var(--card-bg, rgba(255, 255, 255, 0.8));
@@ -98,9 +198,19 @@
     padding: 7px 14px;
     font-size: 0.85rem;
     cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  .ai-chip:hover {
+    border-color: var(--accent-color, #0078d4);
+    transform: translateY(-1px);
   }
 
-  .ai-conversation { display: flex; flex-direction: column; gap: 16px; }
+  /* Conversation & Cards */
+  .ai-conversation {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
   .ai-msg-user {
     align-self: flex-end;
     max-width: 82%;
@@ -108,22 +218,143 @@
     padding: 12px 16px;
     background: rgba(0, 120, 212, 0.14);
     border: 1px solid rgba(0, 120, 212, 0.3);
+    font-size: 0.96rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  .ai-msg-img { max-width: 240px; max-height: 180px; border-radius: 10px; object-fit: cover; }
-
+  .ai-msg-img {
+    max-width: 240px;
+    max-height: 180px;
+    border-radius: 10px;
+    object-fit: cover;
+  }
   .ai-card {
     border-radius: 16px;
     padding: 18px 22px;
     border: 1px solid rgba(128, 128, 128, 0.25);
     background: var(--card-bg, rgba(255, 255, 255, 0.88));
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
   }
-  .ai-turn-header { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 0.85rem; font-weight: 600; }
-  .ai-steps { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.84rem; opacity: 0.8; margin-bottom: 10px; }
-  .ai-output p { margin: 0 0 10px; line-height: 1.6; }
-  .ai-output ul { margin: 6px 0 12px 20px; }
+  .ai-turn-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.16);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .ai-turn-badge {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.14);
+    color: #2563eb;
+    font-size: 0.76rem;
+  }
+  .ai-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.18);
+    font-size: 0.88rem;
+  }
+  .ai-step {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    opacity: 0.45;
+  }
+  .ai-step.active,
+  .ai-step.done {
+    opacity: 1;
+  }
+  .ai-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #888;
+    flex-shrink: 0;
+  }
+  .ai-step.active .ai-dot {
+    background: #2563eb;
+    animation: aiPulse 1s infinite ease-in-out;
+  }
+  .ai-step.done .ai-dot {
+    background: #16a34a;
+  }
+  @keyframes aiPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.45); opacity: 0.55; }
+  }
+  .ai-thinking-box {
+    display: none;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    border: 1px dashed rgba(128, 128, 128, 0.4);
+    padding: 10px 14px;
+    font-size: 0.85rem;
+  }
+  .ai-access-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .ai-access-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(59, 130, 246, 0.32);
+    background: rgba(59, 130, 246, 0.09);
+    font-size: 0.82rem;
+    line-height: 1.35;
+  }
+  .ai-access-pill.is-entry {
+    margin-left: 14px;
+    border-color: rgba(45, 212, 191, 0.35);
+    background: rgba(45, 212, 191, 0.09);
+  }
+  .ai-access-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    opacity: 0.82;
+    flex-shrink: 0;
+  }
+  .ai-access-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ai-thinking-content {
+    margin-top: 8px;
+    white-space: pre-wrap;
+    max-height: 180px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 0.82rem;
+  }
+  .ai-thinking-content:empty {
+    display: none;
+  }
+  .ai-output {
+    line-height: 1.65;
+    font-size: 0.98rem;
+  }
+  .ai-output h4 { margin: 16px 0 6px; font-size: 1.06rem; }
+  .ai-output ul { margin: 6px 0 12px 20px; padding: 0; }
+  .ai-output p { margin: 0 0 10px; }
+  .ai-error { color: #dc2626; font-weight: 500; }
 
   /* Study Review Cards Deck */
   .ai-review-deck {
@@ -134,7 +365,14 @@
     border: 1px solid rgba(37, 99, 235, 0.3);
     background: rgba(37, 99, 235, 0.05);
   }
-  .ai-deck-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; font-weight: 600; margin-bottom: 10px; }
+  .ai-deck-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.84rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
   .ai-flashcard {
     min-height: 118px;
     padding: 16px;
@@ -147,8 +385,19 @@
     justify-content: center;
     gap: 6px;
   }
-  .ai-flashcard-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.65; font-weight: 700; }
-  .ai-deck-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .ai-flashcard-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.65;
+    font-weight: 700;
+  }
+  .ai-deck-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
   .ai-deck-btn {
     border: 1px solid rgba(128, 128, 128, 0.32);
     background: transparent;
@@ -158,9 +407,22 @@
     font-size: 0.8rem;
     cursor: pointer;
   }
-  .ai-deck-btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+  .ai-deck-btn.primary {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+    font-weight: 600;
+  }
 
-  .ai-turn-actions { display: none; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(128, 128, 128, 0.16); }
+  .ai-turn-actions {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(128, 128, 128, 0.16);
+  }
   .ai-save-topic-btn {
     border: 1px solid rgba(37, 99, 235, 0.4);
     background: rgba(37, 99, 235, 0.12);
@@ -171,6 +433,108 @@
     font-weight: 600;
     cursor: pointer;
   }
+  [data-theme="dark"] .ai-save-topic-btn {
+    color: #93c5fd;
+    border-color: rgba(147, 197, 253, 0.35);
+    background: rgba(59, 130, 246, 0.16);
+  }
+  .ai-save-status { font-size: 0.82rem; }
+  .ai-save-status.ok { color: #16a34a; font-weight: 600; }
+  .ai-save-status.err { color: #dc2626; }
+
+  /* Tree Panel */
+  .tree-panel {
+    display: none;
+    margin-top: 12px;
+    border-radius: 14px;
+    padding: 14px;
+    border: 1px solid rgba(144, 200, 255, 0.28);
+  }
+  .tree-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .tree-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    gap: 4px;
+    border: 1px solid rgba(144, 200, 255, 0.35);
+  }
+  .tree-mode-btn {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tree-mode-btn.active {
+    background: linear-gradient(135deg, #0f6cbd, #4f46e5);
+    color: #fff;
+  }
+  .tree-copy-btn {
+    border: 1px solid rgba(128, 128, 128, 0.32);
+    background: transparent;
+    color: inherit;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .tree-ascii {
+    margin: 0;
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(2, 6, 23, 0.9);
+    color: #e2e8f0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .tree-canvas-wrap {
+    position: relative;
+    display: none;
+    border-radius: 10px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #111c33, #070b14 78%);
+  }
+  .tree-canvas { display: block; width: 100%; height: 390px; cursor: grab; }
+  .tree-legend {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    display: flex;
+    gap: 10px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.72);
+    pointer-events: none;
+  }
+  .tree-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+  }
+  .tree-inspector {
+    margin-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.82rem;
+  }
+  .tree-open-link { color: #479ef5; font-weight: 600; text-decoration: none; }
 
   /* Bottom Dock + Attachment Strip */
   .ai-dock-container {
@@ -190,6 +554,40 @@
     border: 1px solid rgba(128, 128, 128, 0.3);
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
   }
+  .ai-mention-popup {
+    display: none;
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: calc(100% + 8px);
+    max-height: 220px;
+    overflow-y: auto;
+    border-radius: 12px;
+    padding: 6px;
+    background: var(--card-bg, #ffffff);
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+    z-index: 1050;
+  }
+  .ai-mention-item {
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.88rem;
+  }
+  .ai-mention-item:hover,
+  .ai-mention-item.selected {
+    background: rgba(37, 99, 235, 0.14);
+  }
+  .ai-mention-sub { font-size: 0.76rem; opacity: 0.68; }
   .ai-attach-strip {
     display: none;
     align-items: center;
@@ -201,26 +599,91 @@
     font-size: 0.82rem;
   }
   .ai-attach-strip img { width: 42px; height: 42px; object-fit: cover; border-radius: 8px; }
-  .ai-attach-remove { margin-left: auto; border: 0; background: transparent; color: inherit; cursor: pointer; font-weight: 700; }
-  .ai-prompt-row { display: flex; align-items: center; gap: 8px; }
-  .ai-prompt-input { flex: 1; min-width: 140px; border: 1px solid rgba(128, 128, 128, 0.28); border-radius: 12px; padding: 9px 12px; background: transparent; color: inherit; }
-  .ai-attach-btn, .ai-mode-select { border: 1px solid rgba(128, 128, 128, 0.3); border-radius: 10px; padding: 8px 10px; font-size: 0.84rem; background: transparent; color: inherit; cursor: pointer; }
-  .ai-send-btn { border: 0; border-radius: 12px; padding: 9px 16px; font-weight: 600; background: #2563eb; color: #fff; cursor: pointer; }
+  .ai-attach-remove {
+    margin-left: auto;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .ai-prompt-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ai-prompt-input {
+    flex: 1;
+    min-width: 140px;
+    border: 1px solid rgba(128, 128, 128, 0.28);
+    border-radius: 12px;
+    padding: 9px 12px;
+    background: transparent;
+    color: inherit;
+    outline: none;
+  }
+  .ai-prompt-input:focus { border-color: #2563eb; }
+  .ai-attach-btn,
+  .ai-mode-select {
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 0.84rem;
+    background: var(--input-bg, rgba(255, 255, 255, 0.9));
+    color: inherit;
+    cursor: pointer;
+  }
+  .ai-send-btn {
+    border: 0;
+    border-radius: 12px;
+    padding: 9px 16px;
+    font-weight: 600;
+    background: #2563eb;
+    color: #fff;
+    cursor: pointer;
+  }
   .ai-send-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  @media (max-width: 820px) {
+    .ai-sidebar {
+      position: fixed;
+      left: 12px;
+      top: 68px;
+      width: min(290px, calc(100% - 24px)) !important;
+      padding: 14px !important;
+      z-index: 1060;
+      max-height: calc(100vh - 180px);
+      display: none;
+    }
+    .ai-sidebar.open { display: flex; }
+    .ai-shell.sidebar-collapsed .ai-new-chat-btn,
+    .ai-shell.sidebar-collapsed .ai-thread-list {
+      display: flex;
+    }
+  }
 </style>
 
 <div class="ai-shell sidebar-collapsed" id="ai-shell">
-  <aside class="ai-sidebar" id="ai-sidebar">
+  <aside class="ai-sidebar" id="ai-sidebar" aria-label="Saved chats">
     <div class="ai-sidebar-top">
-      <button type="button" class="ai-sidebar-toggle" id="ai-sidebar-toggle">&#9703;</button>
-      <a href="{% url 'learning_logs:ai_summary' %}" class="ai-new-chat-btn">+ New chat</a>
+      <button
+        type="button"
+        class="ai-sidebar-toggle"
+        id="ai-sidebar-toggle"
+        aria-label="Toggle chats sidebar"
+        aria-expanded="false"
+        title="Collapse/expand chats"
+      >&#9703;</button>
+      <a href="{% url 'learning_logs:ai_summary' %}" class="ai-new-chat-btn" id="ai-new-chat-btn">+ New chat</a>
     </div>
     <div class="ai-thread-list" id="ai-thread-list">
       {% for t in threads %}
         <div class="ai-thread-row {% if active_thread and t.id == active_thread.id %}active{% endif %}" data-thread-id="{{ t.id }}">
-          <a href="{% url 'learning_logs:ai_summary' %}?thread={{ t.id }}" class="ai-thread-title">{{ t.title }}</a>
-          <button type="button" class="ai-thread-del" data-delete-thread="{{ t.id }}">&#10005;</button>
+          <a href="{% url 'learning_logs:ai_summary' %}?thread={{ t.id }}" class="ai-thread-title" title="{{ t.title }}">{{ t.title }}</a>
+          <button type="button" class="ai-thread-del" data-delete-thread="{{ t.id }}" title="Delete chat" aria-label="Delete chat">&#10005;</button>
         </div>
+      {% empty %}
+        <div style="font-size:0.82rem;opacity:0.65;padding:6px;">No saved chats yet.</div>
       {% endfor %}
     </div>
   </aside>
@@ -234,8 +697,9 @@
       <a href="{% url 'learning_logs:topics' %}" class="ai-back-btn">&larr; Topics</a>
     </div>
 
-    <img src="{% static 'images/ai-summarizer-icon.png' %}" alt="" class="ai-empty-icon">
-      <h3 id="ai-greeting-word">Ready to review?</h3>
+    <div class="ai-empty-state" id="ai-empty-state" {% if initial_messages %}style="display:none;"{% endif %}>
+      <img src="{% static 'images/ai-summarizer-icon.png' %}" alt="" class="ai-empty-icon" onerror="this.style.display='none'">
+      <h3 class="ai-empty-heading" id="ai-greeting-word">Ready to review?</h3>
       <div class="ai-starter-chips">
         <button type="button" class="ai-chip" data-starter="Summarize my recent learning logs">Summarize logs</button>
         <button type="button" class="ai-chip" data-starter="Quiz me with review cards on my latest topic">Review cards</button>
@@ -247,8 +711,9 @@
   </section>
 </div>
 
-<div class="ai-dock-container">
+<div class="ai-dock-container" id="ai-dock">
   <form class="ai-prompt-shell" id="ai-prompt-form" autocomplete="off">
+    <div class="ai-mention-popup" id="ai-mention-popup" role="listbox"></div>
     <div class="ai-attach-strip" id="ai-attach-strip">
       <img id="ai-attach-thumb" alt="Attachment preview">
       <span id="ai-attach-name"></span>
@@ -257,7 +722,13 @@
     <div class="ai-prompt-row">
       <input type="file" id="ai-image-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
       <button type="button" class="ai-attach-btn" id="ai-attach-btn" title="Attach image">+ Image</button>
-      <input type="text" id="ai-prompt-input" class="ai-prompt-input" placeholder="Ask anything, attach a screenshot, or @topic/@entry...">
+      <input
+        type="text"
+        id="ai-prompt-input"
+        class="ai-prompt-input"
+        placeholder="Ask anything, attach a screenshot, or @topic/@entry..."
+        aria-label="AI Prompt"
+      >
       <select id="ai-mode-select" class="ai-mode-select" aria-label="AI Mode">
         <option value="auto" selected>Auto</option>
         <option value="normal">Normal</option>
@@ -273,13 +744,18 @@
 <script>
 (function () {
   const shellEl = document.getElementById('ai-shell');
+  const sidebarEl = document.getElementById('ai-sidebar');
   const sidebarToggleEl = document.getElementById('ai-sidebar-toggle');
+  const threadListEl = document.getElementById('ai-thread-list');
+  const headingEl = document.getElementById('ai-chat-heading');
   const emptyStateEl = document.getElementById('ai-empty-state');
+  const greetingEl = document.getElementById('ai-greeting-word');
   const conversationEl = document.getElementById('ai-conversation');
   const formEl = document.getElementById('ai-prompt-form');
   const inputEl = document.getElementById('ai-prompt-input');
   const modeSelectEl = document.getElementById('ai-mode-select');
   const sendBtnEl = document.getElementById('ai-send-btn');
+  const popupEl = document.getElementById('ai-mention-popup');
   const attachBtnEl = document.getElementById('ai-attach-btn');
   const imageInputEl = document.getElementById('ai-image-input');
   const attachStripEl = document.getElementById('ai-attach-strip');
@@ -287,19 +763,65 @@
   const attachNameEl = document.getElementById('ai-attach-name');
   const attachRemoveEl = document.getElementById('ai-attach-remove');
 
+  const mentionsUrl = "{% url 'learning_logs:ai_mentions' %}";
   const uploadImageUrl = "{% url 'learning_logs:ai_upload_image' %}";
   const baseStreamUrl = "{% url 'learning_logs:ai_summary_stream' %}";
   const saveTopicUrl = "{% url 'learning_logs:ai_save_topic' %}";
+  const treeDataUrl = "{% url 'learning_logs:ai_tree_data' %}";
   const summaryBaseUrl = "{% url 'learning_logs:ai_summary' %}";
 
-  let currentThreadId = {% if active_thread %}{{ active_thread.id }}{% else %}null{% endif %};
-  let pendingAttachment = null; // { id, previewUrl, name }
-  let activeSource = null;
-  let turnCounter = 0;
+  const SIDEBAR_STORAGE_KEY = 'ai_sidebar_collapsed';
+
+  function setSidebarCollapsed(collapsed) {
+    const isMobile = window.matchMedia('(max-width: 820px)').matches;
+    if (isMobile) {
+      sidebarEl?.classList.toggle('open', !collapsed);
+      shellEl?.classList.remove('sidebar-collapsed');
+    } else {
+      shellEl?.classList.toggle('sidebar-collapsed', collapsed);
+      sidebarEl?.classList.remove('open');
+    }
+    sidebarToggleEl?.setAttribute('aria-expanded', String(!collapsed));
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+    } catch (_) {}
+  }
+
+  const savedCollapsed = (() => {
+    try {
+      const val = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      return val === null ? true : val === '1';
+    } catch (_) {
+      return true;
+    }
+  })();
+  setSidebarCollapsed(savedCollapsed);
 
   sidebarToggleEl?.addEventListener('click', () => {
-    shellEl?.classList.toggle('sidebar-collapsed');
+    const isMobile = window.matchMedia('(max-width: 820px)').matches;
+    const currentlyCollapsed = isMobile
+      ? !sidebarEl?.classList.contains('open')
+      : shellEl?.classList.contains('sidebar-collapsed');
+    setSidebarCollapsed(!currentlyCollapsed);
   });
+
+  const greetings = [
+    'What are we learning today?',
+    'Ready to synthesize?',
+    'Pick a topic or ask a question.',
+    'Turn raw notes into clarity.',
+    'Where should we start?'
+  ];
+  if (greetingEl) {
+    greetingEl.textContent = greetings[Math.floor(Math.random() * greetings.length)];
+  }
+
+  let currentThreadId = {% if active_thread %}{{ active_thread.id }}{% else %}null{% endif %};
+  let pendingAttachment = null;
+  let activeSource = null;
+  let mentionItems = [];
+  let selectedIndex = 0;
+  let turnCounter = 0;
 
   function getCookie(name) {
     for (const part of (document.cookie || '').split(';')) {
@@ -310,11 +832,19 @@
   }
 
   function escapeHtml(str) {
-    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   function isSafeImgSrc(url) {
     return typeof url === 'string' && (url.startsWith('/') || url.startsWith('data:image/'));
+  }
+
+  function hideEmptyState() {
+    if (emptyStateEl) emptyStateEl.style.display = 'none';
   }
 
   function clearAttachment() {
@@ -354,14 +884,33 @@
 
   function renderSimpleMarkdown(md) {
     const cleanMd = String(md || '').replace(/```review-cards[\s\S]*?```/gi, '').trim();
-    return cleanMd.split('\n').filter(Boolean).map((line) => {
-      const esc = escapeHtml(line.trim()).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-      return `<p>${esc}</p>`;
-    }).join('');
+    const lines = cleanMd.split('\n');
+    let html = '';
+    let inList = false;
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        if (inList) { html += '</ul>'; inList = false; }
+        continue;
+      }
+      if (line.startsWith('**') && line.endsWith('**') && line.length > 4) {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += '<h4>' + line.slice(2, -2) + '</h4>';
+      } else if (line.startsWith('- ') || line.startsWith('* ')) {
+        if (!inList) { html += '<ul>'; inList = true; }
+        html += '<li>' + line.slice(2).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>') + '</li>';
+      } else {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += '<p>' + line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>') + '</p>';
+      }
+    }
+    if (inList) html += '</ul>';
+    return html;
   }
 
   function appendUserBubble(text, previewUrl = '') {
-    if (emptyStateEl) emptyStateEl.style.display = 'none';
+    hideEmptyState();
     const div = document.createElement('div');
     div.className = 'ai-msg-user';
     if (isSafeImgSrc(previewUrl)) {
@@ -379,21 +928,70 @@
     conversationEl.appendChild(div);
   }
 
+  function upsertSidebarThread(threadId, title) {
+    if (!threadId || !threadListEl) return;
+    let row = threadListEl.querySelector(`[data-thread-id="${threadId}"]`);
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'ai-thread-row';
+      row.setAttribute('data-thread-id', String(threadId));
+      row.innerHTML = `
+        <a href="${summaryBaseUrl}?thread=${threadId}" class="ai-thread-title"></a>
+        <button type="button" class="ai-thread-del" data-delete-thread="${threadId}" title="Delete chat" aria-label="Delete chat">&#10005;</button>
+      `;
+      threadListEl.prepend(row);
+    }
+    const link = row.querySelector('.ai-thread-title');
+    if (link) {
+      link.textContent = title || 'New chat';
+      link.title = title || 'New chat';
+    }
+    threadListEl.querySelectorAll('.ai-thread-row').forEach((r) => {
+      r.classList.toggle('active', r === row);
+    });
+    if (headingEl && title) headingEl.textContent = title;
+  }
+
+  threadListEl?.addEventListener('click', async (e) => {
+    const delBtn = e.target.closest('[data-delete-thread]');
+    if (!delBtn) return;
+    e.preventDefault();
+    const tid = delBtn.getAttribute('data-delete-thread');
+    if (!tid) return;
+    try {
+      const resp = await fetch(`${summaryBaseUrl}threads/${tid}/delete/`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCookie('csrftoken') },
+      });
+      if (resp.ok) {
+        threadListEl.querySelector(`[data-thread-id="${tid}"]`)?.remove();
+        if (String(currentThreadId) === String(tid)) {
+          window.location.href = summaryBaseUrl;
+        }
+      }
+    } catch (_) {}
+  });
+
   function createTurnCard(promptLabel, mode = 'auto') {
-    if (emptyStateEl) emptyStateEl.style.display = 'none';
+    hideEmptyState();
     turnCounter += 1;
     const card = document.createElement('section');
-    card.className = 'ai-card';
+    card.className = 'ai-card ai-turn';
     card.innerHTML = `
       <div class="ai-turn-header">
         <span>${escapeHtml(promptLabel || 'Assistant')}</span>
-        <span>Turn #${turnCounter} · ${escapeHtml(mode)}</span>
+        <span class="ai-turn-badge">Turn #${turnCounter} &middot; ${escapeHtml(mode)}</span>
       </div>
       <div class="ai-steps">
-        <span data-step="1">1. Context</span>
-        <span data-step="2">2. Reasoning</span>
-        <span data-step="3">3. Output</span>
+        <div class="ai-step active" data-step="1"><span class="ai-dot"></span><span>Reading context...</span></div>
+        <div class="ai-step" data-step="2"><span class="ai-dot"></span><span>Thinking...</span></div>
+        <div class="ai-step" data-step="3"><span class="ai-dot"></span><span>Writing response...</span></div>
       </div>
+      <details class="ai-thinking-box" open>
+        <summary class="ai-thinking-label">AI Thinking Process</summary>
+        <div class="ai-access-list" aria-label="Accessed topics and entries"></div>
+        <div class="ai-thinking-content"></div>
+      </details>
       <div class="ai-output"></div>
       <div class="ai-review-deck">
         <div class="ai-deck-top">
@@ -413,6 +1011,32 @@
           <button type="button" class="ai-deck-btn" data-rate="good">Good</button>
         </div>
       </div>
+      <div class="tree-panel">
+        <div class="tree-toolbar">
+          <strong>Knowledge Tree</strong>
+          <div style="display:flex;gap:8px;">
+            <div class="tree-switch">
+              <button type="button" class="tree-mode-btn active" data-tree-mode="ascii">ASCII</button>
+              <button type="button" class="tree-mode-btn" data-tree-mode="graph">Graph</button>
+            </div>
+            <button type="button" class="tree-copy-btn">Copy</button>
+          </div>
+        </div>
+        <pre class="tree-ascii"></pre>
+        <div class="tree-canvas-wrap">
+          <div class="tree-legend">
+            <span><i style="background:#38bdf8;"></i>Root</span>
+            <span><i style="background:#a855f7;"></i>Space</span>
+            <span><i style="background:#2dd4bf;"></i>Topic</span>
+            <span><i style="background:#60a5fa;"></i>Entry</span>
+          </div>
+          <canvas class="tree-canvas"></canvas>
+        </div>
+        <div class="tree-inspector">
+          <span class="tree-node-info">Click a node to inspect</span>
+          <a class="tree-open-link" href="/topics/" style="display:none;">Open &rarr;</a>
+        </div>
+      </div>
       <div class="ai-turn-actions">
         <button type="button" class="ai-save-topic-btn">Save as Topic</button>
         <span class="ai-save-status"></span>
@@ -421,6 +1045,10 @@
     conversationEl.appendChild(card);
 
     const outputEl = card.querySelector('.ai-output');
+    const thinkingBox = card.querySelector('.ai-thinking-box');
+    const accessListEl = card.querySelector('.ai-access-list');
+    const thinkingText = card.querySelector('.ai-thinking-content');
+    const thinkingLabel = card.querySelector('.ai-thinking-label');
     const deckEl = card.querySelector('.ai-review-deck');
     const counterEl = card.querySelector('.ai-deck-counter');
     const flashEl = card.querySelector('.ai-flashcard');
@@ -429,6 +1057,9 @@
     const actionsEl = card.querySelector('.ai-turn-actions');
     const saveBtnEl = card.querySelector('.ai-save-topic-btn');
     const saveStatusEl = card.querySelector('.ai-save-status');
+    const treePanel = card.querySelector('.tree-panel');
+    const treeAscii = card.querySelector('.tree-ascii');
+    const treeCopyBtn = card.querySelector('.tree-copy-btn');
 
     let latestRawText = '';
     let cards = [];
@@ -454,13 +1085,20 @@
       else if (act === 'flip') { showBack = !showBack; renderCard(); }
       else if (rate) {
         try {
-          const key = `ll_card_rating_${currentThreadId || 'new'}_${idx}`;
-          localStorage.setItem(key, rate);
+          localStorage.setItem(`ll_card_rating_${currentThreadId || 'new'}_${idx}`, rate);
         } catch (_) {}
         idx = (idx + 1) % cards.length;
         showBack = false;
         renderCard();
       }
+    });
+
+    treeCopyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(treeAscii.textContent || '');
+        treeCopyBtn.textContent = 'Copied';
+        setTimeout(() => { treeCopyBtn.textContent = 'Copy'; }, 1400);
+      } catch (_) {}
     });
 
     saveBtnEl.addEventListener('click', async () => {
@@ -469,25 +1107,33 @@
       const titleInput = window.prompt('Topic title:', (promptLabel || 'AI Summary').slice(0, 120));
       if (!titleInput || !titleInput.trim()) return;
       saveBtnEl.disabled = true;
+      saveStatusEl.textContent = 'Saving...';
       try {
         const resp = await fetch(saveTopicUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
           body: JSON.stringify({ title: titleInput.trim(), initial_entry_text: contentToSave }),
         });
-        const data = await resp.json();
+        const data = await resp.json().catch(() => ({}));
         if (!resp.ok || data.error) throw new Error(data.error || 'Save failed');
-        saveStatusEl.textContent = `Saved "${data.topic_text}"`;
+        saveBtnEl.textContent = 'Saved as Topic';
+        saveStatusEl.textContent = `Saved "${data.topic_text || titleInput.trim()}"`;
+        saveStatusEl.className = 'ai-save-status ok';
       } catch (err) {
         saveBtnEl.disabled = false;
         saveStatusEl.textContent = err.message;
+        saveStatusEl.className = 'ai-save-status err';
       }
     });
 
     return {
       outputEl,
+      thinkingBox,
+      accessListEl,
+      thinkingText,
+      thinkingLabel,
       setRawText(t) { latestRawText = t; },
-      showSaveAction() { if (latestRawText.trim()) actionsEl.style.display = 'flex'; },
+      showSaveAction() { if ((latestRawText || '').trim()) actionsEl.style.display = 'flex'; },
       setCards(list) {
         if (Array.isArray(list) && list.length) {
           cards = list;
@@ -497,19 +1143,53 @@
           renderCard();
         }
       },
+      renderTreePanel(payload) {
+        treeAscii.textContent = payload.ascii || '';
+        card.querySelector('.ai-steps').style.display = 'none';
+        treePanel.style.display = 'block';
+      },
       setStep(n) {
-        card.querySelectorAll('.ai-steps [data-step]').forEach((el) => {
-          el.style.fontWeight = Number(el.getAttribute('data-step')) <= n ? '700' : '400';
+        card.querySelectorAll('.ai-step').forEach((el) => {
+          const num = Number(el.getAttribute('data-step'));
+          el.classList.toggle('done', num < n);
+          el.classList.toggle('active', num === n);
+        });
+      },
+      finishSteps() {
+        card.querySelectorAll('.ai-step').forEach((el) => {
+          el.classList.remove('active');
+          el.classList.add('done');
         });
       },
     };
   }
 
+  async function openTreeView(promptVal) {
+    appendUserBubble(promptVal);
+    const turn = createTurnCard(promptVal, 'tree');
+    sendBtnEl.disabled = true;
+    try {
+      const resp = await fetch(`${treeDataUrl}?prompt=${encodeURIComponent(promptVal)}`);
+      const payload = await resp.json();
+      if (!resp.ok) throw new Error(payload.error || 'Could not load tree.');
+      turn.renderTreePanel(payload);
+    } catch (err) {
+      turn.outputEl.innerHTML = `<p class="ai-error">${escapeHtml(err.message)}</p>`;
+    } finally {
+      sendBtnEl.disabled = false;
+    }
+  }
+
   function startStream(prompt, mode = 'auto', attachment = null) {
-    if (activeSource) activeSource.close();
+    if (activeSource) {
+      activeSource.close();
+      activeSource = null;
+    }
     appendUserBubble(prompt, attachment ? attachment.previewUrl : '');
     const turn = createTurnCard(prompt || 'Image review', mode);
     let rawSummary = '';
+    let rawThinking = '';
+    let accessCount = 0;
     sendBtnEl.disabled = true;
 
     const params = new URLSearchParams({ prompt, mode });
@@ -523,9 +1203,28 @@
       const data = JSON.parse(event.data);
       if (data.type === 'meta') {
         currentThreadId = data.thread_id;
+        upsertSidebarThread(data.thread_id, data.title);
         window.history.replaceState({}, '', `${summaryBaseUrl}?thread=${encodeURIComponent(data.thread_id)}`);
       } else if (data.type === 'step') {
         turn.setStep(data.step);
+      } else if (data.type === 'access') {
+        turn.thinkingBox.style.display = 'block';
+        accessCount += 1;
+        const isEntry = data.kind === 'entry';
+        const pill = document.createElement('div');
+        pill.className = `ai-access-pill ${isEntry ? 'is-entry' : 'is-topic'}`;
+        if (isEntry) {
+          const meta = [data.date, data.snippet].filter(Boolean).join(' — ');
+          pill.innerHTML = `<span class="ai-access-tag">Entry #${escapeHtml(data.entry_id)}</span><span class="ai-access-detail">${escapeHtml(data.topic_title || '')}${meta ? ` — ${escapeHtml(meta)}` : ''}</span>`;
+        } else {
+          pill.innerHTML = `<span class="ai-access-tag">Topic #${escapeHtml(data.topic_id)}</span><span class="ai-access-detail">${escapeHtml(data.topic_title || '')}</span>`;
+        }
+        turn.accessListEl.appendChild(pill);
+        turn.thinkingLabel.textContent = `AI Thinking Process (${accessCount} accessed)`;
+      } else if (data.type === 'thinking') {
+        turn.thinkingBox.style.display = 'block';
+        rawThinking += data.text;
+        turn.thinkingText.textContent = rawThinking;
       } else if (data.type === 'token') {
         rawSummary += data.text;
         turn.setRawText(rawSummary);
@@ -533,8 +1232,10 @@
       } else if (data.type === 'cards') {
         turn.setCards(data.cards);
       } else if (data.type === 'done' || data.type === 'error') {
-        if (data.type === 'error') turn.outputEl.innerHTML = `<p style="color:#dc2626;">${escapeHtml(data.text)}</p>`;
+        if (data.type === 'error') turn.outputEl.innerHTML = `<p class="ai-error">${escapeHtml(data.text)}</p>`;
+        turn.finishSteps();
         turn.showSaveAction();
+        if (rawThinking || accessCount) turn.thinkingBox.removeAttribute('open');
         sendBtnEl.disabled = false;
         evtSource.close();
         activeSource = null;
@@ -542,7 +1243,12 @@
     };
 
     evtSource.onerror = () => {
-      turn.showSaveAction();
+      if (!rawSummary) {
+        turn.outputEl.innerHTML = '<p class="ai-error">Stream interrupted. Try sending again.</p>';
+      } else {
+        turn.setRawText(rawSummary);
+        turn.showSaveAction();
+      }
       sendBtnEl.disabled = false;
       evtSource.close();
       activeSource = null;
@@ -550,16 +1256,96 @@
   }
 
   document.querySelectorAll('.ai-chip[data-starter]').forEach((chip) => {
-    chip.addEventListener('click', () => startStream(chip.getAttribute('data-starter') || '', modeSelectEl.value || 'auto'));
+    chip.addEventListener('click', () => {
+      const text = chip.getAttribute('data-starter') || '';
+      if (!text) return;
+      if (/^\/tree/i.test(text)) openTreeView(text);
+      else startStream(text, modeSelectEl.value || 'auto');
+    });
   });
 
-  formEl.addEventListener('submit', (e) => {
+  function getActiveAtQuery() {
+    const pos = inputEl.selectionStart ?? inputEl.value.length;
+    const match = inputEl.value.slice(0, pos).match(/(?:^|\s)@([^\s@]*)$/);
+    return match ? { query: match[1], startIndex: pos - match[1].length - 1, endIndex: pos } : null;
+  }
+  function hideMentionPopup() { popupEl.style.display = 'none'; mentionItems = []; selectedIndex = 0; }
+  function insertMention(item) {
+    const info = getActiveAtQuery();
+    if (!info) return;
+    inputEl.value = inputEl.value.slice(0, info.startIndex) + item.insert + inputEl.value.slice(info.endIndex);
+    hideMentionPopup();
+    inputEl.focus();
+  }
+  function renderMentionPopup() {
+    if (!mentionItems.length) {
+      popupEl.innerHTML = '<div class="ai-mention-item"><span class="ai-mention-sub">No matches</span></div>';
+      popupEl.style.display = 'block';
+      return;
+    }
+    popupEl.innerHTML = mentionItems.map((item, idx) => `
+      <button type="button" class="ai-mention-item ${idx === selectedIndex ? 'selected' : ''}" data-idx="${idx}">
+        <span>${escapeHtml(item.label)}</span>
+        <span class="ai-mention-sub">${escapeHtml(item.subtitle)}</span>
+      </button>
+    `).join('');
+    popupEl.style.display = 'block';
+    popupEl.querySelectorAll('[data-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => insertMention(mentionItems[Number(btn.getAttribute('data-idx'))]));
+    });
+  }
+  async function refreshMentionPopup() {
+    const info = getActiveAtQuery();
+    if (!info) return hideMentionPopup();
+    try {
+      const resp = await fetch(`${mentionsUrl}?q=${encodeURIComponent(info.query)}`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      mentionItems = data.items || [];
+      selectedIndex = 0;
+      renderMentionPopup();
+    } catch (_) { hideMentionPopup(); }
+  }
+  inputEl.addEventListener('input', refreshMentionPopup);
+  inputEl.addEventListener('keydown', (e) => {
+    if (popupEl.style.display !== 'block' || !mentionItems.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); selectedIndex = (selectedIndex + 1) % mentionItems.length; renderMentionPopup(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); selectedIndex = (selectedIndex - 1 + mentionItems.length) % mentionItems.length; renderMentionPopup(); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); insertMention(mentionItems[selectedIndex]); }
+    else if (e.key === 'Escape') hideMentionPopup();
+  });
+
+  formEl.addEventListener('submit', async (e) => {
     e.preventDefault();
     const promptVal = inputEl.value.trim();
     const attachCopy = pendingAttachment;
     if (!promptVal && !attachCopy) return;
+    hideMentionPopup();
     inputEl.value = '';
     clearAttachment();
+
+    if (!attachCopy && /^\/tree(?:\s+.*)?$/i.test(promptVal)) {
+      await openTreeView(promptVal);
+      return;
+    }
+
+    const startSpaceMatch = !attachCopy && promptVal.match(/^\/start(?:\s+space)?(?:\s+(.*))?$/i);
+    if (startSpaceMatch) {
+      const title = (startSpaceMatch[1] || 'Untitled Study Space').trim();
+      sendBtnEl.disabled = true;
+      try {
+        const r = await fetch("{% url 'learning_logs:space_start' %}", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+          body: JSON.stringify({ title }),
+        });
+        const created = await r.json().catch(() => ({}));
+        if (r.ok && created.url) { window.location.href = created.url; return; }
+      } catch (_) {}
+      sendBtnEl.disabled = false;
+      return;
+    }
+
     startStream(promptVal, modeSelectEl.value || 'auto', attachCopy);
   });
 
@@ -567,11 +1353,14 @@
   let initialMessages = [];
   try { initialMessages = JSON.parse(initialDataEl?.textContent || '[]'); } catch (_) {}
   if (Array.isArray(initialMessages) && initialMessages.length) {
+    hideEmptyState();
     let pendingUser = '';
     for (const msg of initialMessages) {
       if (msg.role === 'user') { pendingUser = msg.content; appendUserBubble(msg.content); }
       else if (msg.role === 'assistant') {
         const turn = createTurnCard(pendingUser || 'Assistant', msg.mode || 'auto');
+        turn.finishSteps();
+        turn.card.querySelector('.ai-steps').style.display = 'none';
         turn.setRawText(msg.content);
         turn.outputEl.innerHTML = renderSimpleMarkdown(msg.content);
         turn.showSaveAction();
