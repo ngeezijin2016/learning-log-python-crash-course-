@@ -1,5 +1,6 @@
 import base64
 import uuid
+from django.contrib.auth.decorators import login_required
 
 from .ai_summarizer import (
     ATTACHMENT_CACHE_PREFIX,
