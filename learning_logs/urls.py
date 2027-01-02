@@ -41,4 +41,5 @@ urlpatterns = [
     path("topics/<int:topic_id>/export.llt", views.export_topic_llt, name="export_topic_llt"),
     path("entries/<int:entry_id>/export.lle", views.export_entry_lle, name="export_entry_lle"),
     path("topics/import/", views.import_log_file, name="import_log_file"),
+    path("ai_summary/upload-image/", views.ai_upload_image, name="ai_upload_image"),
 ]
