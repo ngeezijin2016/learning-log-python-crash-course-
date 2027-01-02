@@ -234,7 +234,7 @@
       <a href="{% url 'learning_logs:topics' %}" class="ai-back-btn">&larr; Topics</a>
     </div>
 
-    <div class="ai-empty-state" id="ai-empty-state" {% if initial_messages %}style="display:none;"{% endif %}>
+    <img src="{% static 'images/ai-summarizer-icon.png' %}" alt="" class="ai-empty-icon">
       <h3 id="ai-greeting-word">Ready to review?</h3>
       <div class="ai-starter-chips">
         <button type="button" class="ai-chip" data-starter="Summarize my recent learning logs">Summarize logs</button>
